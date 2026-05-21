@@ -1,0 +1,394 @@
+import { createFileRoute } from "@tanstack/react-router";
+import { useEffect, useState } from "react";
+import { toast } from "sonner";
+import { AdminShell } from "@/components/AdminShell";
+import {
+  getReportsSummary,
+  getResidents,
+  getPrescriptions,
+  type ReportsSummary,
+} from "@/lib/api";
+import { exportTablePdf } from "@/lib/pdf";
+
+export const Route = createFileRoute("/relatorios")({
+  head: () => ({
+    meta: [
+      { title: "Relatórios — MediTrack" },
+      { name: "description", content: "Análise de aderência aos tratamentos prescritos." },
+    ],
+  }),
+  component: RelatoriosPage,
+});
+
+type Tone = "success" | "primary" | "warning" | "danger" | "info";
+
+const toneMap: Record<Tone, string> = {
+  success: "bg-success-soft text-success",
+  primary: "bg-primary-soft text-primary",
+  warning: "bg-warning-soft text-warning",
+  danger: "bg-destructive/10 text-destructive",
+  info: "bg-info-soft text-info",
+};
+
+const inputClass =
+  "w-full rounded-xl border border-border bg-background pl-10 pr-3 py-2.5 text-sm text-foreground placeholder:text-muted-foreground/70 focus:outline-none focus:ring-2 focus:ring-primary/40 focus:border-primary transition appearance-none";
+
+function FilterField({ label, icon, children }: { label: string; icon: string; children: React.ReactNode }) {
+  return (
+    <div className="min-w-0">
+      <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground mb-1.5">{label}</p>
+      <div className="relative">
+        <span
+          className="material-symbols-outlined absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground pointer-events-none"
+          style={{ fontSize: 18 }}
+        >
+          {icon}
+        </span>
+        {children}
+      </div>
+    </div>
+  );
+}
+
+function rateTone(rate: number): Tone {
+  if (rate >= 90) return "success";
+  if (rate >= 80) return "primary";
+  if (rate >= 70) return "warning";
+  return "danger";
+}
+
+function rateBarClass(rate: number) {
+  if (rate >= 90) return "bg-success";
+  if (rate >= 80) return "bg-primary";
+  if (rate >= 70) return "bg-warning";
+  return "bg-destructive";
+}
+
+const DEFAULT_PERIOD = "7";
+
+function RelatoriosPage() {
+  const [period, setPeriod] = useState(DEFAULT_PERIOD);
+  const [residentId, setResidentId] = useState("all");
+  const [drug, setDrug] = useState("all");
+
+  const [residentOptions, setResidentOptions] = useState<{ id: string; name: string }[]>([]);
+  const [drugOptions, setDrugOptions] = useState<string[]>([]);
+  const [data, setData] = useState<ReportsSummary | null>(null);
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    getResidents()
+      .then((rs: any[]) => setResidentOptions(rs.map((r) => ({ id: r.id, name: r.name }))))
+      .catch(() => {});
+    getPrescriptions()
+      .then((ps: any[]) => setDrugOptions(Array.from(new Set(ps.map((p) => p.drug))).sort()))
+      .catch(() => {});
+  }, []);
+
+  const fetchData = (notify = false) => {
+    setLoading(true);
+    getReportsSummary({ period, residentId, drug })
+      .then((d) => {
+        setData(d);
+        if (notify) toast.success("Relatório gerado com sucesso");
+      })
+      .catch((err) => toast.error(err.message || "Falha ao gerar relatório"))
+      .finally(() => setLoading(false));
+  };
+
+  // Re-fetch whenever filters change (filters are live).
+  useEffect(() => {
+    fetchData();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [period, residentId, drug]);
+
+  const clearFilters = () => {
+    setPeriod(DEFAULT_PERIOD);
+    setResidentId("all");
+    setDrug("all");
+  };
+
+  const handleExport = () => {
+    if (!data || data.residents.length === 0) {
+      toast.error("Não há dados para exportar");
+      return;
+    }
+    const periodLabel = period === "30" ? "Últimos 30 dias" : period === "month" ? "Este mês" : "Últimos 7 dias";
+    const residentLabel =
+      residentId === "all" ? "Todos" : residentOptions.find((r) => r.id === residentId)?.name ?? "—";
+    exportTablePdf({
+      title: "Relatório de Adesão",
+      subtitle: "Análise de aderência aos tratamentos prescritos",
+      filename: `meditrack-relatorio-adesao-${new Date().toISOString().split("T")[0]}.pdf`,
+      meta: [
+        { label: "Período", value: periodLabel },
+        { label: "Residente", value: residentLabel },
+        { label: "Medicamento", value: drug === "all" ? "Todos" : drug },
+        { label: "Taxa de adesão", value: `${data.kpis.adherenceRate}%` },
+        { label: "Confirmadas", value: String(data.kpis.confirmed) },
+        { label: "Puladas", value: String(data.kpis.skipped) },
+        { label: "Com atraso", value: String(data.kpis.late) },
+      ],
+      head: ["Residente", "Quarto", "Programadas", "Confirmadas", "Puladas", "Atraso", "Taxa (%)"],
+      body: data.residents.map((r) => [r.name, r.room, r.programmed, r.confirmed, r.skipped, r.delayed, r.rate]),
+    });
+    toast.success("PDF gerado com sucesso");
+  };
+
+  const kpis = data?.kpis;
+  const daily = data?.dailyAdhesion ?? [];
+  const residents = data?.residents ?? [];
+  const maxDaily = Math.max(1, ...daily.map((d) => d.value));
+  const periodLabel = period === "30" ? "30 dias" : period === "month" ? "este mês" : "7 dias";
+
+  return (
+    <AdminShell title="Relatórios de Adesão" subtitle="Análise de aderência aos tratamentos prescritos">
+      {/* Filtros */}
+      <section className="rounded-2xl border border-border bg-card p-5">
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+          <FilterField label="Período" icon="calendar_today">
+            <select className={inputClass} value={period} onChange={(e) => setPeriod(e.target.value)}>
+              <option value="7">Últimos 7 dias</option>
+              <option value="30">Últimos 30 dias</option>
+              <option value="month">Este mês</option>
+            </select>
+          </FilterField>
+          <FilterField label="Residente" icon="person">
+            <select className={inputClass} value={residentId} onChange={(e) => setResidentId(e.target.value)}>
+              <option value="all">Todos os residentes</option>
+              {residentOptions.map((r) => (
+                <option key={r.id} value={r.id}>{r.name}</option>
+              ))}
+            </select>
+          </FilterField>
+          <FilterField label="Medicamento" icon="pill">
+            <select className={inputClass} value={drug} onChange={(e) => setDrug(e.target.value)}>
+              <option value="all">Todos os medicamentos</option>
+              {drugOptions.map((d) => (
+                <option key={d} value={d}>{d}</option>
+              ))}
+            </select>
+          </FilterField>
+        </div>
+
+        <div className="mt-5 flex flex-wrap items-center justify-end gap-3">
+          <button
+            onClick={clearFilters}
+            className="inline-flex items-center gap-2 rounded-xl border border-border bg-background px-4 py-2 text-sm font-semibold text-foreground hover:bg-muted transition"
+          >
+            <span className="material-symbols-outlined" style={{ fontSize: 18 }}>filter_alt_off</span>
+            Limpar filtros
+          </button>
+          <button
+            onClick={() => fetchData(true)}
+            className="inline-flex items-center gap-2 rounded-xl bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground hover:opacity-90 transition"
+          >
+            <span className="material-symbols-outlined" style={{ fontSize: 18 }}>summarize</span>
+            Gerar relatório
+          </button>
+          <button
+            onClick={handleExport}
+            className="inline-flex items-center gap-2 rounded-xl border border-border bg-background px-4 py-2 text-sm font-semibold text-foreground hover:bg-muted transition"
+          >
+            <span className="material-symbols-outlined text-destructive" style={{ fontSize: 18 }}>picture_as_pdf</span>
+            Exportar PDF
+          </button>
+        </div>
+      </section>
+
+      {loading ? (
+        <div className="flex items-center justify-center p-20">
+          <span className="material-symbols-outlined animate-spin text-primary" style={{ fontSize: 40 }}>
+            progress_activity
+          </span>
+        </div>
+      ) : (
+        <>
+          {/* KPIs */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+            <KpiCard
+              label="Taxa de adesão"
+              icon="percent"
+              tone="success"
+              value={`${kpis?.adherenceRate ?? 0}%`}
+              hint={`${(kpis?.adherenceDelta ?? 0) >= 0 ? "+" : ""}${kpis?.adherenceDelta ?? 0}% vs. período anterior`}
+              hintIcon={(kpis?.adherenceDelta ?? 0) >= 0 ? "arrow_upward" : "arrow_downward"}
+              hintTone={(kpis?.adherenceDelta ?? 0) >= 0 ? "success" : "danger"}
+            />
+            <KpiCard
+              label="Doses confirmadas"
+              icon="check_circle"
+              tone="primary"
+              value={String(kpis?.confirmed ?? 0)}
+              hint={`/ ${kpis?.programmed ?? 0} programadas`}
+              hintTone="muted"
+            />
+            <KpiCard
+              label="Doses puladas"
+              icon="cancel"
+              tone="danger"
+              value={String(kpis?.skipped ?? 0)}
+              hint="Não confirmadas"
+              hintIcon="warning"
+              hintTone="warning"
+            />
+            <KpiCard
+              label="Doses com atraso"
+              icon="schedule"
+              tone="warning"
+              value={String(kpis?.late ?? 0)}
+              hint={kpis?.avgLateMin ? `Média de ${kpis.avgLateMin}min` : "—"}
+              hintTone="muted"
+            />
+          </div>
+
+          {/* Gráfico Adesão Diária */}
+          <section className="rounded-2xl border border-border bg-card overflow-hidden">
+            <header className="px-6 py-5 border-b border-border">
+              <h2 className="text-base font-bold text-foreground">Adesão Diária ({periodLabel})</h2>
+              <p className="text-xs text-muted-foreground">Percentual de doses confirmadas por dia</p>
+            </header>
+            <div className="p-6">
+              {daily.length === 0 ? (
+                <p className="text-center text-sm text-muted-foreground py-10">Sem dados no período.</p>
+              ) : (
+                <div
+                  className="grid gap-2 items-end h-56"
+                  style={{ gridTemplateColumns: `repeat(${daily.length}, minmax(0, 1fr))` }}
+                >
+                  {daily.map((d, i) => {
+                    const heightPct = (d.value / maxDaily) * 100;
+                    const tone = rateBarClass(d.value);
+                    return (
+                      <div key={`${d.date}-${i}`} className="flex flex-col items-center gap-2 h-full">
+                        <div className="flex-1 w-full flex items-end">
+                          <div
+                            className={`w-full rounded-t-lg ${tone} transition-all`}
+                            style={{ height: `${heightPct}%` }}
+                            title={`${d.date}: ${d.value}%`}
+                          />
+                        </div>
+                        {daily.length <= 10 && (
+                          <span className="text-xs font-bold text-foreground tabular-nums">{d.value}%</span>
+                        )}
+                        <span className="text-[10px] font-semibold text-muted-foreground">{d.day}</span>
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
+          </section>
+
+          {/* Tabela Adesão por Residente */}
+          <section className="rounded-2xl border border-border bg-card overflow-hidden">
+            <header className="px-6 py-5 border-b border-border flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <h2 className="text-base font-bold text-foreground">Adesão por Residente</h2>
+                <p className="text-xs text-muted-foreground">{residents.length} residentes no período</p>
+              </div>
+              <button
+                onClick={handleExport}
+                className="inline-flex items-center gap-2 rounded-xl border border-border bg-background px-3.5 py-2 text-sm font-semibold text-foreground hover:bg-muted transition"
+              >
+                <span className="material-symbols-outlined text-destructive" style={{ fontSize: 18 }}>picture_as_pdf</span>
+                Exportar PDF
+              </button>
+            </header>
+
+            <div className="overflow-x-auto">
+              <table className="w-full text-sm">
+                <thead className="bg-muted/40 text-xs uppercase tracking-wider text-muted-foreground">
+                  <tr>
+                    <th className="text-left font-semibold px-6 py-3">Residente</th>
+                    <th className="text-left font-semibold px-3 py-3">Quarto</th>
+                    <th className="text-right font-semibold px-3 py-3">Prog.</th>
+                    <th className="text-right font-semibold px-3 py-3">Conf.</th>
+                    <th className="text-right font-semibold px-3 py-3">Puladas</th>
+                    <th className="text-right font-semibold px-3 py-3">Atraso</th>
+                    <th className="text-left font-semibold px-6 py-3 min-w-[220px]">Taxa de adesão</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-border">
+                  {residents.length === 0 ? (
+                    <tr>
+                      <td colSpan={7} className="px-6 py-10 text-center text-sm text-muted-foreground">
+                        Sem dados de adesão no período.
+                      </td>
+                    </tr>
+                  ) : (
+                    residents.map((r) => {
+                      const tone = rateTone(r.rate);
+                      return (
+                        <tr key={r.id} className="hover:bg-muted/30 transition">
+                          <td className="px-6 py-3">
+                            <div className="flex items-center gap-3">
+                              <div className="h-9 w-9 rounded-full bg-gradient-to-br from-primary to-info flex items-center justify-center text-primary-foreground text-xs font-bold">
+                                {r.initials}
+                              </div>
+                              <span className="font-semibold text-foreground">{r.name}</span>
+                            </div>
+                          </td>
+                          <td className="px-3 py-3 text-foreground">{r.room}</td>
+                          <td className="px-3 py-3 text-right tabular-nums text-foreground">{r.programmed}</td>
+                          <td className="px-3 py-3 text-right tabular-nums text-foreground">{r.confirmed}</td>
+                          <td className="px-3 py-3 text-right tabular-nums text-foreground">{r.skipped}</td>
+                          <td className="px-3 py-3 text-right tabular-nums text-foreground">{r.delayed}</td>
+                          <td className="px-6 py-3">
+                            <div className="flex items-center gap-3">
+                              <div className="flex-1 h-2 rounded-full bg-muted overflow-hidden">
+                                <div className={`h-full ${rateBarClass(r.rate)} rounded-full`} style={{ width: `${r.rate}%` }} />
+                              </div>
+                              <span className={`text-xs font-bold tabular-nums px-2 py-0.5 rounded-full ${toneMap[tone]}`}>
+                                {r.rate}%
+                              </span>
+                            </div>
+                          </td>
+                        </tr>
+                      );
+                    })
+                  )}
+                </tbody>
+              </table>
+            </div>
+          </section>
+        </>
+      )}
+    </AdminShell>
+  );
+}
+
+function KpiCard({
+  label, icon, tone, value, hint, hintIcon, hintTone,
+}: {
+  label: string;
+  icon: string;
+  tone: Tone;
+  value: string;
+  hint: string;
+  hintIcon?: string;
+  hintTone?: "success" | "warning" | "muted" | "danger";
+}) {
+  const hintColor =
+    hintTone === "success" ? "text-success"
+    : hintTone === "warning" ? "text-warning"
+    : hintTone === "danger" ? "text-destructive"
+    : "text-muted-foreground";
+  return (
+    <div className="rounded-2xl border border-border bg-card p-5">
+      <div className="flex items-start justify-between gap-3">
+        <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">{label}</p>
+        <div className={`h-9 w-9 rounded-xl flex items-center justify-center shrink-0 ${toneMap[tone]}`}>
+          <span className="material-symbols-outlined icon-fill" style={{ fontSize: 20 }}>{icon}</span>
+        </div>
+      </div>
+      <p className="mt-3 text-3xl font-bold text-foreground tabular-nums">{value}</p>
+      <div className="mt-1.5 flex items-center gap-1 text-xs">
+        {hintIcon && (
+          <span className={`material-symbols-outlined ${hintColor}`} style={{ fontSize: 14 }}>{hintIcon}</span>
+        )}
+        <span className={`font-semibold ${hintColor}`}>{hint}</span>
+      </div>
+    </div>
+  );
+}

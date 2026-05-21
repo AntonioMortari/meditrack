@@ -1,0 +1,98 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum Role {
+  USER
+  ADMIN
+  SUPER_ADMIN
+}
+
+model User {
+  id         String   @id @default(uuid())
+  email      String   @unique
+  password   String
+  role       Role     @default(USER)
+  lastAccess DateTime @default(now())
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+  profile    Profile?
+}
+
+model Profile {
+  id        String   @id @default(uuid())
+  initials  String
+  name      String
+  avatarCls String?
+  userId    String   @unique
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model Resident {
+  id        String   @id @default(uuid())
+  name      String
+  initials  String
+  condition String?
+  room      String
+  age       Int
+  status    String   @default("Em dia")
+  avatarCls String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  prescriptions Prescription[]
+  doseEvents    DoseEvent[]
+}
+
+model Prescription {
+  id        String   @id @default(uuid())
+  drug      String
+  drugIcon  String   @default("pill")
+  dose      String
+  frequency String
+  times     String[]
+  status    String   @default("Ativa")
+  notes     String?
+  startDate DateTime @default(now())
+  endDate   DateTime?
+  residentId String
+  resident   Resident @relation(fields: [residentId], references: [id], onDelete: Cascade)
+  doseEvents DoseEvent[]
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+model DoseEvent {
+  id             String    @id @default(uuid())
+  scheduledFor   DateTime
+  status         String    @default("pending")
+  administeredAt DateTime?
+  prescriptionId String
+  prescription   Prescription @relation(fields: [prescriptionId], references: [id], onDelete: Cascade)
+  residentId     String
+  resident       Resident  @relation(fields: [residentId], references: [id], onDelete: Cascade)
+  createdAt      DateTime  @default(now())
+
+  @@index([residentId])
+  @@index([prescriptionId])
+  @@index([scheduledFor])
+}
+
+model Professional {
+  id        String   @id @default(uuid())
+  name      String
+  role      String
+  initials  String
+  registry  String?
+  email     String?
+  phone     String?
+  bio       String?
+  active    Boolean  @default(true)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+

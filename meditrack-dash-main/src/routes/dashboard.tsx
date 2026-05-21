@@ -1,0 +1,215 @@
+import { createFileRoute, useNavigate } from "@tanstack/react-router";
+import { useEffect, useState } from "react";
+import { AdminShell } from "@/components/AdminShell";
+import { getDashboardSummary, type DashboardSummary } from "@/lib/api";
+
+export const Route = createFileRoute("/dashboard")({
+  head: () => ({
+    meta: [
+      { title: "Painel — MediTrack" },
+      { name: "description", content: "Acompanhe doses, alertas e adesão dos residentes em tempo real." },
+    ],
+  }),
+  component: Dashboard,
+});
+
+type EventStatus = "done" | "pending" | "late";
+
+const statusMap: Record<EventStatus, { label: string; cls: string; icon: string }> = {
+  done: { label: "Confirmada", cls: "bg-success-soft text-success", icon: "check_circle" },
+  pending: { label: "Pendente", cls: "bg-info-soft text-info", icon: "schedule" },
+  late: { label: "Atrasada", cls: "bg-destructive-soft text-destructive", icon: "error" },
+};
+
+function greeting(): string {
+  const h = new Date().getHours();
+  if (h < 12) return "Bom dia";
+  if (h < 18) return "Boa tarde";
+  return "Boa noite";
+}
+
+function StatCard({
+  label, icon, iconBg, value, sub, badge, badgeCls,
+}: { label: string; icon: string; iconBg: string; value: React.ReactNode; sub: React.ReactNode; badge: string; badgeCls: string }) {
+  return (
+    <div className="rounded-2xl border border-border bg-card p-5 hover:shadow-md hover:shadow-foreground/5 transition">
+      <div className="flex items-start justify-between">
+        <p className="text-sm font-medium text-muted-foreground">{label}</p>
+        <span className={`flex h-9 w-9 items-center justify-center rounded-xl ${iconBg}`}>
+          <span className="material-symbols-outlined icon-fill" style={{ fontSize: 20 }}>{icon}</span>
+        </span>
+      </div>
+      <div className="mt-3 flex items-baseline gap-2">
+        <span className="text-3xl font-bold tracking-tight text-foreground">{value}</span>
+        <span className="text-sm text-muted-foreground">{sub}</span>
+      </div>
+      <span className={`mt-3 inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-bold uppercase tracking-wider ${badgeCls}`}>
+        {badge}
+      </span>
+    </div>
+  );
+}
+
+function Dashboard() {
+  const navigate = useNavigate();
+  const [data, setData] = useState<DashboardSummary | null>(null);
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    getDashboardSummary()
+      .then(setData)
+      .catch((err) => console.error(err))
+      .finally(() => setLoading(false));
+  }, []);
+
+  const today = new Date().toLocaleDateString("pt-BR", {
+    weekday: "long",
+    day: "numeric",
+    month: "long",
+    year: "numeric",
+  });
+
+  const stats = data?.stats;
+  const events = data?.events ?? [];
+  const alerts = data?.alerts ?? [];
+
+  return (
+    <AdminShell title={`${greeting()}, Paula 👋`} subtitle={today.charAt(0).toUpperCase() + today.slice(1)}>
+      {loading ? (
+        <div className="flex items-center justify-center p-20">
+          <span className="material-symbols-outlined animate-spin text-primary" style={{ fontSize: 40 }}>
+            progress_activity
+          </span>
+        </div>
+      ) : (
+        <>
+          <section className="grid gap-4 grid-cols-1 sm:grid-cols-2 xl:grid-cols-4">
+            <StatCard
+              label="Doses confirmadas hoje"
+              icon="check_circle" iconBg="bg-success-soft text-success"
+              value={stats?.confirmedToday ?? 0} sub={`de ${stats?.programmedToday ?? 0} programadas`}
+              badge="Hoje" badgeCls="bg-success-soft text-success"
+            />
+            <StatCard
+              label="Doses pendentes"
+              icon="schedule" iconBg="bg-info-soft text-info"
+              value={stats?.pendingToday ?? 0} sub="ainda hoje"
+              badge="Em andamento" badgeCls="bg-info-soft text-info"
+            />
+            <StatCard
+              label="Residentes em atraso"
+              icon="warning" iconBg="bg-destructive-soft text-destructive"
+              value={stats?.lateResidents ?? 0} sub="requer atenção"
+              badge="Ação imediata" badgeCls="bg-destructive-soft text-destructive"
+            />
+            <StatCard
+              label="Adesão geral (mês)"
+              icon="trending_up" iconBg="bg-primary-soft text-primary"
+              value={`${stats?.monthAdherence ?? 0}%`} sub="doses confirmadas"
+              badge="Mês atual" badgeCls="bg-primary-soft text-primary"
+            />
+          </section>
+
+          <section className="grid gap-6 lg:grid-cols-3">
+            <div className="lg:col-span-2 rounded-2xl border border-border bg-card overflow-hidden">
+              <div className="flex items-center justify-between px-5 py-4 border-b border-border">
+                <div>
+                  <h2 className="text-base font-bold text-foreground">Eventos em tempo real</h2>
+                  <p className="text-xs text-muted-foreground">Doses programadas e administradas hoje</p>
+                </div>
+                <button
+                  onClick={() => navigate({ to: "/relatorios" })}
+                  className="inline-flex items-center gap-1 text-sm font-semibold text-primary hover:underline"
+                >
+                  Ver todos
+                  <span className="material-symbols-outlined" style={{ fontSize: 18 }}>arrow_forward</span>
+                </button>
+              </div>
+              <div className="overflow-x-auto">
+                {events.length === 0 ? (
+                  <p className="px-5 py-10 text-center text-sm text-muted-foreground">
+                    Nenhum evento de dose registrado hoje.
+                  </p>
+                ) : (
+                  <table className="min-w-full text-sm">
+                    <thead>
+                      <tr className="text-left text-xs uppercase tracking-wider text-muted-foreground bg-muted/40">
+                        <th className="px-5 py-3 font-semibold">Status</th>
+                        <th className="px-5 py-3 font-semibold">Residente</th>
+                        <th className="px-5 py-3 font-semibold">Medicamento / Local</th>
+                        <th className="px-5 py-3 font-semibold text-right">Horário</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-border">
+                      {events.map((e) => {
+                        const s = statusMap[(e.status as EventStatus)] ?? statusMap.pending;
+                        return (
+                          <tr key={e.id} className="hover:bg-muted/30 transition">
+                            <td className="px-5 py-3.5">
+                              <span className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-semibold ${s.cls}`}>
+                                <span className="material-symbols-outlined icon-fill" style={{ fontSize: 14 }}>{s.icon}</span>
+                                {s.label}
+                              </span>
+                            </td>
+                            <td className="px-5 py-3.5">
+                              <div className="flex items-center gap-3">
+                                <div className="h-8 w-8 rounded-full bg-accent text-accent-foreground flex items-center justify-center text-xs font-bold">{e.initials}</div>
+                                <span className="font-medium text-foreground">{e.name}</span>
+                              </div>
+                            </td>
+                            <td className="px-5 py-3.5 text-muted-foreground">{e.detail}</td>
+                            <td className="px-5 py-3.5 text-right font-mono text-foreground tabular-nums">{e.time}</td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                )}
+              </div>
+            </div>
+
+            <div className="rounded-2xl border border-border bg-card overflow-hidden flex flex-col">
+              <div className="flex items-center justify-between px-5 py-4 border-b border-border">
+                <div className="flex items-center gap-2">
+                  <span className="material-symbols-outlined icon-fill text-destructive" style={{ fontSize: 22 }}>warning</span>
+                  <h2 className="text-base font-bold text-foreground">Alertas críticos</h2>
+                </div>
+                <span className="rounded-full bg-destructive px-2 py-0.5 text-xs font-bold text-destructive-foreground">{alerts.length}</span>
+              </div>
+              <ul className="flex-1 divide-y divide-border">
+                {alerts.length === 0 ? (
+                  <li className="px-5 py-10 text-center text-sm text-muted-foreground">Nenhum alerta no momento.</li>
+                ) : (
+                  alerts.map((a) => (
+                    <li key={a.id} className="px-5 py-4 hover:bg-muted/30 transition flex items-start gap-3">
+                      <span className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl ${a.urgent ? "bg-destructive-soft text-destructive" : "bg-warning-soft text-warning-foreground"}`}>
+                        <span className="material-symbols-outlined icon-fill" style={{ fontSize: 20 }}>{a.urgent ? "error" : "schedule_send"}</span>
+                      </span>
+                      <div className="min-w-0 flex-1">
+                        <p className="font-semibold text-foreground truncate">{a.name}</p>
+                        <p className="text-xs text-muted-foreground">{a.message}</p>
+                      </div>
+                    </li>
+                  ))
+                )}
+              </ul>
+              <div className="p-4 border-t border-border">
+                <button
+                  onClick={() => navigate({ to: "/relatorios" })}
+                  className="w-full rounded-xl bg-foreground text-background py-2.5 text-sm font-semibold hover:bg-foreground/90 transition inline-flex items-center justify-center gap-2"
+                >
+                  <span className="material-symbols-outlined" style={{ fontSize: 18 }}>assessment</span>
+                  Ver relatórios de adesão
+                </button>
+              </div>
+            </div>
+          </section>
+        </>
+      )}
+
+      <footer className="pt-4 pb-2 text-center text-xs text-muted-foreground">
+        © 2026 MediTrack. Todos os direitos reservados.
+      </footer>
+    </AdminShell>
+  );
+}
