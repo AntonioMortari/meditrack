@@ -1,0 +1,45 @@
+services:
+  db:
+    image: postgres:15
+    restart: always
+    environment:
+      POSTGRES_USER: meditrack
+      POSTGRES_PASSWORD: meditrackpassword
+      POSTGRES_DB: meditrack_db
+    ports:
+      - "5433:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U meditrack -d meditrack_db"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+  api:
+    build: ./meditrack-api-main
+    restart: always
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: "postgresql://meditrack:meditrackpassword@db:5432/meditrack_db?schema=public"
+      JWT_SECRET: "dev_only_change_me_2b7c1f9a4e8d6031a5c2f7e90b4d8a16"
+      PORT: "3000"
+      CORS_ORIGIN: "http://localhost:8080"
+    ports:
+      - "3000:3000"
+
+  web:
+    build: ./meditrack-dash-main
+    restart: always
+    depends_on:
+      - api
+    environment:
+      VITE_API_URL: /api
+      API_URL: "http://api:3000"
+    ports:
+      - "8080:8080"
+
+volumes:
+  pgdata:

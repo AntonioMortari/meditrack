@@ -1,7 +1,12 @@
-import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
+import { createFileRoute, redirect, useNavigate } from "@tanstack/react-router";
 import { useState } from "react";
+import { isAuthenticated } from "@/lib/auth";
 
 export const Route = createFileRoute("/")({
+  beforeLoad: () => {
+    // Already signed in → skip the login screen.
+    if (isAuthenticated()) throw redirect({ to: "/dashboard" });
+  },
   head: () => ({
     meta: [
       { title: "MediTrack — Entrar" },
@@ -173,8 +178,7 @@ function LoginPage() {
           </div>
 
           <p className="mt-4 text-center text-[11px] text-muted-foreground/80">
-            Demo: use qualquer e-mail válido e senha de 6+ caracteres.{" "}
-            <Link to="/dashboard" className="text-primary hover:underline">Ir ao painel →</Link>
+            Acesso restrito à equipe autorizada.
           </p>
         </div>
       </main>

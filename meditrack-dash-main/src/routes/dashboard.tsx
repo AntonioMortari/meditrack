@@ -2,8 +2,10 @@ import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { AdminShell } from "@/components/AdminShell";
 import { getDashboardSummary, type DashboardSummary } from "@/lib/api";
+import { requireAuth } from "@/lib/auth";
 
 export const Route = createFileRoute("/dashboard")({
+  beforeLoad: requireAuth,
   head: () => ({
     meta: [
       { title: "Painel — MediTrack" },

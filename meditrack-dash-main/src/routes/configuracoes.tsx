@@ -1,8 +1,10 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useState } from "react";
 import { AdminShell } from "@/components/AdminShell";
+import { requireAuth } from "@/lib/auth";
 
 export const Route = createFileRoute("/configuracoes")({
+  beforeLoad: requireAuth,
   head: () => ({
     meta: [
       { title: "Configurações — MediTrack" },

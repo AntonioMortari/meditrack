@@ -9,6 +9,8 @@ import {
   UseGuards,
 } from '@nestjs/common';
 import { PrescriptionService } from './prescription.service';
+import { CreatePrescriptionDto } from './dto/create-prescription.dto';
+import { UpdatePrescriptionDto } from './dto/update-prescription.dto';
 import { JwtAuthGuard } from '../../shared/guards/jwt-auth.guard';
 import { RolesGuard } from '../../shared/guards/roles.guard';
 import { Roles } from '../../shared/decorators/roles.decorator';
@@ -19,7 +21,7 @@ export class PrescriptionController {
   constructor(private readonly prescriptionService: PrescriptionService) {}
 
   @Post()
-  create(@Body() data: any) {
+  create(@Body() data: CreatePrescriptionDto) {
     return this.prescriptionService.create(data);
   }
 
@@ -34,7 +36,7 @@ export class PrescriptionController {
   }
 
   @Patch(':id')
-  update(@Param('id') id: string, @Body() data: any) {
+  update(@Param('id') id: string, @Body() data: UpdatePrescriptionDto) {
     return this.prescriptionService.update(id, data);
   }
 

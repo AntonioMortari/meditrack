@@ -1,4 +1,15 @@
 node_modules
+dist
+*.tsbuildinfo
+
+# Compiled config/seed artifacts that can leak into the project root
+/prisma.config.js
+/prisma.config.d.ts
+/prisma.config.js.map
+/prisma/seed.js
+/prisma/seed.d.ts
+/prisma/seed.js.map
+
 # Keep environment variables out of version control
 .env
 

@@ -1,0 +1,13 @@
+node_modules
+dist
+coverage
+.git
+.env
+*.log
+*.tsbuildinfo
+# Never ship host-compiled config/seed artifacts; the image builds them fresh
+prisma.config.js
+prisma.config.d.ts
+prisma.config.js.map
+prisma/seed.js
+prisma/seed.d.ts

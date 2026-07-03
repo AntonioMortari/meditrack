@@ -9,8 +9,10 @@ import {
   type ReportsSummary,
 } from "@/lib/api";
 import { exportTablePdf } from "@/lib/pdf";
+import { requireAuth } from "@/lib/auth";
 
 export const Route = createFileRoute("/relatorios")({
+  beforeLoad: requireAuth,
   head: () => ({
     meta: [
       { title: "Relatórios — MediTrack" },

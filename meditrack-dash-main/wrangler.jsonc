@@ -1,7 +1,12 @@
 {
   "$schema": "node_modules/wrangler/config-schema.json",
-  "name": "tanstack-start-app",
+  "name": "meditrack-dash",
   "compatibility_date": "2025-09-24",
   "compatibility_flags": ["nodejs_compat"],
   "main": "src/server.ts",
+  // URL of the deployed NestJS API. The Worker forwards /api/* here in production.
+  // Override per-environment in the Cloudflare dashboard or with `wrangler secret`/vars.
+  "vars": {
+    "API_URL": "https://api.seu-dominio.com",
+  },
 }

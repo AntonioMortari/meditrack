@@ -4,9 +4,11 @@ import { toast } from "sonner";
 import { AdminShell } from "@/components/AdminShell";
 import { getPrescriptions, createPrescription, updatePrescription, deletePrescription, getResidents } from "@/lib/api";
 import { exportTablePdf } from "@/lib/pdf";
+import { requireAuth } from "@/lib/auth";
 
 
 export const Route = createFileRoute("/medicamentos")({
+  beforeLoad: requireAuth,
   head: () => ({
     meta: [
       { title: "Medicamentos — MediTrack" },

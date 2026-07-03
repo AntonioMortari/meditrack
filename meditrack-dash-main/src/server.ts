@@ -25,6 +25,24 @@ function brandedErrorResponse(): Response {
   });
 }
 
+// In production the Worker forwards /api/* to the NestJS backend, mirroring the
+// vite dev proxy so the front-end can call a same-origin "/api" in every env.
+// Set API_URL in wrangler.jsonc (vars) or the Cloudflare dashboard.
+async function proxyApiRequest(request: Request, apiBase: string): Promise<Response> {
+  const url = new URL(request.url);
+  const targetPath = url.pathname.replace(/^\/api/, "") || "/";
+  const target = `${apiBase.replace(/\/$/, "")}${targetPath}${url.search}`;
+  const isBodyless = request.method === "GET" || request.method === "HEAD";
+  const init: RequestInit & { duplex?: "half" } = {
+    method: request.method,
+    headers: request.headers,
+    body: isBodyless ? undefined : request.body,
+    redirect: "manual",
+  };
+  if (!isBodyless) init.duplex = "half";
+  return fetch(target, init);
+}
+
 function isCatastrophicSsrErrorBody(body: string, responseStatus: number): boolean {
   let payload: unknown;
   try {
@@ -68,6 +86,19 @@ async function normalizeCatastrophicSsrResponse(response: Response): Promise<Res
 
 export default {
   async fetch(request: Request, env: unknown, ctx: unknown) {
+    const apiBase = (env as { API_URL?: string } | undefined)?.API_URL;
+    if (apiBase) {
+      const { pathname } = new URL(request.url);
+      if (pathname === "/api" || pathname.startsWith("/api/")) {
+        try {
+          return await proxyApiRequest(request, apiBase);
+        } catch (error) {
+          console.error(error);
+          return new Response("Bad gateway", { status: 502 });
+        }
+      }
+    }
+
     try {
       const handler = await getServerEntry();
       const response = await handler.fetch(request, env, ctx);

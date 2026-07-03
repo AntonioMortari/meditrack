@@ -9,6 +9,8 @@ import {
   UseGuards,
 } from '@nestjs/common';
 import { ProfessionalService } from './professional.service';
+import { CreateProfessionalDto } from './dto/create-professional.dto';
+import { UpdateProfessionalDto } from './dto/update-professional.dto';
 import { JwtAuthGuard } from '../../shared/guards/jwt-auth.guard';
 import { RolesGuard } from '../../shared/guards/roles.guard';
 import { Roles } from '../../shared/decorators/roles.decorator';
@@ -30,13 +32,13 @@ export class ProfessionalController {
 
   @Post()
   @Roles('ADMIN', 'SUPER_ADMIN')
-  create(@Body() data: any) {
+  create(@Body() data: CreateProfessionalDto) {
     return this.professionalService.create(data);
   }
 
   @Put(':id')
   @Roles('ADMIN', 'SUPER_ADMIN')
-  update(@Param('id') id: string, @Body() data: any) {
+  update(@Param('id') id: string, @Body() data: UpdateProfessionalDto) {
     return this.professionalService.update(id, data);
   }
 

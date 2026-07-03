@@ -1,6 +1,14 @@
-import { Link, useRouterState } from "@tanstack/react-router";
-import { useState, type ReactNode } from "react";
+import { Link, useNavigate, useRouterState } from "@tanstack/react-router";
+import { useEffect, useState, type ReactNode } from "react";
 import { Logo } from "@/components/Logo";
+import { getMe, type CurrentUser } from "@/lib/api";
+import { logout } from "@/lib/auth";
+
+const ROLE_LABELS: Record<CurrentUser["role"], string> = {
+  SUPER_ADMIN: "Super Admin",
+  ADMIN: "Administrador",
+  USER: "Usuário",
+};
 
 type NavTo = "/dashboard" | "/admins" | "/residentes" | "/medicamentos" | "/equipe" | "/configuracoes" | "/relatorios";
 const navItems: { icon: string; label: string; to: NavTo; match?: string; badge?: number }[] = [
@@ -23,7 +31,32 @@ export function AdminShell({
   children: ReactNode;
 }) {
   const [open, setOpen] = useState(false);
+  const [user, setUser] = useState<CurrentUser | null>(null);
+  const navigate = useNavigate();
   const pathname = useRouterState({ select: (s) => s.location.pathname });
+
+  useEffect(() => {
+    let active = true;
+    getMe()
+      .then((u) => active && setUser(u))
+      .catch(() => {
+        // Token missing/expired → back to login.
+        logout();
+        navigate({ to: "/" });
+      });
+    return () => {
+      active = false;
+    };
+  }, [navigate]);
+
+  const handleLogout = () => {
+    logout();
+    navigate({ to: "/" });
+  };
+
+  const displayName = user?.profile?.name ?? "Carregando…";
+  const displayInitials = user?.profile?.initials ?? "…";
+  const displayRole = user ? ROLE_LABELS[user.role] : "";
 
   const isActive = (match: string) =>
     match === "/admins" ? pathname.startsWith("/admins")
@@ -74,17 +107,22 @@ export function AdminShell({
           })}
         </nav>
         <div className="p-4 border-t border-sidebar-border">
-          <div className="flex items-center gap-3 rounded-xl p-2 hover:bg-sidebar-accent/50 cursor-pointer">
+          <div className="flex items-center gap-3 rounded-xl p-2">
             <div className="h-10 w-10 rounded-full bg-gradient-to-br from-primary to-info flex items-center justify-center text-primary-foreground font-bold text-sm">
-              PG
+              {displayInitials}
             </div>
             <div className="flex-1 min-w-0">
-              <p className="text-sm font-semibold text-sidebar-foreground truncate">Paula Gonçalves</p>
-              <p className="text-xs text-muted-foreground truncate">Super Admin</p>
+              <p className="text-sm font-semibold text-sidebar-foreground truncate">{displayName}</p>
+              <p className="text-xs text-muted-foreground truncate">{displayRole}</p>
             </div>
-            <span className="material-symbols-outlined text-muted-foreground" style={{ fontSize: 20 }}>
-              more_vert
-            </span>
+            <button
+              onClick={handleLogout}
+              title="Sair"
+              aria-label="Sair"
+              className="rounded-lg p-1.5 text-muted-foreground hover:bg-sidebar-accent/50 hover:text-sidebar-foreground transition"
+            >
+              <span className="material-symbols-outlined" style={{ fontSize: 20 }}>logout</span>
+            </button>
           </div>
         </div>
       </aside>
@@ -134,7 +172,7 @@ export function AdminShell({
                 <span className="material-symbols-outlined" style={{ fontSize: 20 }}>help_outline</span>
               </button>
               <div className="ml-1 hidden sm:flex h-9 w-9 rounded-full bg-gradient-to-br from-primary to-info items-center justify-center text-primary-foreground font-bold text-xs">
-                PG
+                {displayInitials}
               </div>
             </div>
           </div>

@@ -15,6 +15,7 @@ import { Route as MedicamentosRouteImport } from './routes/medicamentos'
 import { Route as EquipeRouteImport } from './routes/equipe'
 import { Route as DashboardRouteImport } from './routes/dashboard'
 import { Route as ConfiguracoesRouteImport } from './routes/configuracoes'
+import { Route as AdminsRouteImport } from './routes/admins'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as ResidentesIndexRouteImport } from './routes/residentes.index'
 import { Route as EquipeIndexRouteImport } from './routes/equipe.index'
@@ -56,6 +57,11 @@ const ConfiguracoesRoute = ConfiguracoesRouteImport.update({
   path: '/configuracoes',
   getParentRoute: () => rootRouteImport,
 } as any)
+const AdminsRoute = AdminsRouteImport.update({
+  id: '/admins',
+  path: '/admins',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const IndexRoute = IndexRouteImport.update({
   id: '/',
   path: '/',
@@ -72,9 +78,9 @@ const EquipeIndexRoute = EquipeIndexRouteImport.update({
   getParentRoute: () => EquipeRoute,
 } as any)
 const AdminsIndexRoute = AdminsIndexRouteImport.update({
-  id: '/admins/',
-  path: '/admins/',
-  getParentRoute: () => rootRouteImport,
+  id: '/',
+  path: '/',
+  getParentRoute: () => AdminsRoute,
 } as any)
 const ResidentesNewRoute = ResidentesNewRouteImport.update({
   id: '/new',
@@ -87,9 +93,9 @@ const EquipeNewRoute = EquipeNewRouteImport.update({
   getParentRoute: () => EquipeRoute,
 } as any)
 const AdminsNewRoute = AdminsNewRouteImport.update({
-  id: '/admins/new',
-  path: '/admins/new',
-  getParentRoute: () => rootRouteImport,
+  id: '/new',
+  path: '/new',
+  getParentRoute: () => AdminsRoute,
 } as any)
 const ResidentesIdEditRoute = ResidentesIdEditRouteImport.update({
   id: '/$id/edit',
@@ -102,13 +108,14 @@ const EquipeIdEditRoute = EquipeIdEditRouteImport.update({
   getParentRoute: () => EquipeRoute,
 } as any)
 const AdminsIdEditRoute = AdminsIdEditRouteImport.update({
-  id: '/admins/$id/edit',
-  path: '/admins/$id/edit',
-  getParentRoute: () => rootRouteImport,
+  id: '/$id/edit',
+  path: '/$id/edit',
+  getParentRoute: () => AdminsRoute,
 } as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
+  '/admins': typeof AdminsRouteWithChildren
   '/configuracoes': typeof ConfiguracoesRoute
   '/dashboard': typeof DashboardRoute
   '/equipe': typeof EquipeRouteWithChildren
@@ -144,6 +151,7 @@ export interface FileRoutesByTo {
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
+  '/admins': typeof AdminsRouteWithChildren
   '/configuracoes': typeof ConfiguracoesRoute
   '/dashboard': typeof DashboardRoute
   '/equipe': typeof EquipeRouteWithChildren
@@ -164,6 +172,7 @@ export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
   fullPaths:
     | '/'
+    | '/admins'
     | '/configuracoes'
     | '/dashboard'
     | '/equipe'
@@ -198,6 +207,7 @@ export interface FileRouteTypes {
   id:
     | '__root__'
     | '/'
+    | '/admins'
     | '/configuracoes'
     | '/dashboard'
     | '/equipe'
@@ -217,15 +227,13 @@ export interface FileRouteTypes {
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
+  AdminsRoute: typeof AdminsRouteWithChildren
   ConfiguracoesRoute: typeof ConfiguracoesRoute
   DashboardRoute: typeof DashboardRoute
   EquipeRoute: typeof EquipeRouteWithChildren
   MedicamentosRoute: typeof MedicamentosRoute
   RelatoriosRoute: typeof RelatoriosRoute
   ResidentesRoute: typeof ResidentesRouteWithChildren
-  AdminsNewRoute: typeof AdminsNewRoute
-  AdminsIndexRoute: typeof AdminsIndexRoute
-  AdminsIdEditRoute: typeof AdminsIdEditRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -272,6 +280,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ConfiguracoesRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/admins': {
+      id: '/admins'
+      path: '/admins'
+      fullPath: '/admins'
+      preLoaderRoute: typeof AdminsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/': {
       id: '/'
       path: '/'
@@ -295,10 +310,10 @@ declare module '@tanstack/react-router' {
     }
     '/admins/': {
       id: '/admins/'
-      path: '/admins'
+      path: '/'
       fullPath: '/admins/'
       preLoaderRoute: typeof AdminsIndexRouteImport
-      parentRoute: typeof rootRouteImport
+      parentRoute: typeof AdminsRoute
     }
     '/residentes/new': {
       id: '/residentes/new'
@@ -316,10 +331,10 @@ declare module '@tanstack/react-router' {
     }
     '/admins/new': {
       id: '/admins/new'
-      path: '/admins/new'
+      path: '/new'
       fullPath: '/admins/new'
       preLoaderRoute: typeof AdminsNewRouteImport
-      parentRoute: typeof rootRouteImport
+      parentRoute: typeof AdminsRoute
     }
     '/residentes/$id/edit': {
       id: '/residentes/$id/edit'
@@ -337,13 +352,28 @@ declare module '@tanstack/react-router' {
     }
     '/admins/$id/edit': {
       id: '/admins/$id/edit'
-      path: '/admins/$id/edit'
+      path: '/$id/edit'
       fullPath: '/admins/$id/edit'
       preLoaderRoute: typeof AdminsIdEditRouteImport
-      parentRoute: typeof rootRouteImport
+      parentRoute: typeof AdminsRoute
     }
   }
 }
+
+interface AdminsRouteChildren {
+  AdminsNewRoute: typeof AdminsNewRoute
+  AdminsIndexRoute: typeof AdminsIndexRoute
+  AdminsIdEditRoute: typeof AdminsIdEditRoute
+}
+
+const AdminsRouteChildren: AdminsRouteChildren = {
+  AdminsNewRoute: AdminsNewRoute,
+  AdminsIndexRoute: AdminsIndexRoute,
+  AdminsIdEditRoute: AdminsIdEditRoute,
+}
+
+const AdminsRouteWithChildren =
+  AdminsRoute._addFileChildren(AdminsRouteChildren)
 
 interface EquipeRouteChildren {
   EquipeNewRoute: typeof EquipeNewRoute
@@ -378,26 +408,14 @@ const ResidentesRouteWithChildren = ResidentesRoute._addFileChildren(
 
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
+  AdminsRoute: AdminsRouteWithChildren,
   ConfiguracoesRoute: ConfiguracoesRoute,
   DashboardRoute: DashboardRoute,
   EquipeRoute: EquipeRouteWithChildren,
   MedicamentosRoute: MedicamentosRoute,
   RelatoriosRoute: RelatoriosRoute,
   ResidentesRoute: ResidentesRouteWithChildren,
-  AdminsNewRoute: AdminsNewRoute,
-  AdminsIndexRoute: AdminsIndexRoute,
-  AdminsIdEditRoute: AdminsIdEditRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)
   ._addFileTypes<FileRouteTypes>()
-
-import type { getRouter } from './router.tsx'
-import type { startInstance } from './start.ts'
-declare module '@tanstack/react-start' {
-  interface Register {
-    ssr: true
-    router: Awaited<ReturnType<typeof getRouter>>
-    config: Awaited<ReturnType<typeof startInstance.getOptions>>
-  }
-}

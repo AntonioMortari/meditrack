@@ -9,6 +9,8 @@ import {
   UseGuards,
 } from '@nestjs/common';
 import { ResidentService } from './resident.service';
+import { CreateResidentDto } from './dto/create-resident.dto';
+import { UpdateResidentDto } from './dto/update-resident.dto';
 import { JwtAuthGuard } from '../../shared/guards/jwt-auth.guard';
 import { RolesGuard } from '../../shared/guards/roles.guard';
 import { Roles } from '../../shared/decorators/roles.decorator';
@@ -30,13 +32,13 @@ export class ResidentController {
 
   @Post()
   @Roles('ADMIN', 'SUPER_ADMIN')
-  create(@Body() data: any) {
+  create(@Body() data: CreateResidentDto) {
     return this.residentService.create(data);
   }
 
   @Put(':id')
   @Roles('ADMIN', 'SUPER_ADMIN')
-  update(@Param('id') id: string, @Body() data: any) {
+  update(@Param('id') id: string, @Body() data: UpdateResidentDto) {
     return this.residentService.update(id, data);
   }
 

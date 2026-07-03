@@ -1,7 +1,9 @@
-const BASE_URL = 'http://localhost:3000';
+import { getToken, setToken } from './auth';
+
+const BASE_URL = import.meta.env.VITE_API_URL ?? 'http://localhost:3000';
 
 function getAuthHeader(): Record<string, string> {
-  const token = typeof localStorage !== 'undefined' ? localStorage.getItem('meditrack_token') : null;
+  const token = getToken();
   return token ? { Authorization: `Bearer ${token}` } : {};
 }
 
@@ -11,10 +13,25 @@ export async function login(email: string, password: string) {
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ email, password }),
   });
-  if (!res.ok) throw new Error('Falha no login');
+  if (!res.ok) throw new Error('E-mail ou senha inválidos');
   const data = await res.json();
-  localStorage.setItem('meditrack_token', data.access_token);
+  setToken(data.access_token);
   return data;
+}
+
+export type CurrentUser = {
+  id: string;
+  email: string;
+  role: 'USER' | 'ADMIN' | 'SUPER_ADMIN';
+  profile?: { name: string; initials: string; avatarCls?: string | null } | null;
+};
+
+export async function getMe(): Promise<CurrentUser> {
+  const res = await fetch(`${BASE_URL}/users/me`, {
+    headers: { ...getAuthHeader() },
+  });
+  if (!res.ok) throw new Error('Falha ao carregar usuário');
+  return res.json();
 }
 
 export async function getAdmins() {
