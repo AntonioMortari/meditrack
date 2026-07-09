@@ -1,4 +1,6 @@
 {
+  "buildCommand": "vite build",
+  "outputDirectory": "dist/client",
   "rewrites": [
     { "source": "/((?!assets/).*)", "destination": "/api" }
   ]
