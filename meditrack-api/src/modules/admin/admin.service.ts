@@ -4,7 +4,7 @@ import { CreateAdminDto } from './dto/create-admin.dto';
 import { UpdateAdminDto } from './dto/update-admin.dto';
 import { UsersRepository } from '../users/repositories/users.repository';
 import { CacheService } from '../../infra/cache/cache.service';
-import { CacheKeys } from '../../infra/cache/cache-keys';
+import { CacheKeys, CacheTtl } from '../../infra/cache/cache-keys';
 
 @Injectable()
 export class AdminService {
@@ -45,8 +45,10 @@ export class AdminService {
   }
 
   async findAll() {
-    const users = await this.usersRepository.findMany();
-    return users.map(({ password, ...user }) => user);
+    return this.cache.getOrSet(CacheKeys.adminList, CacheTtl.user, async () => {
+      const users = await this.usersRepository.findMany();
+      return users.map(({ password, ...user }) => user);
+    });
   }
 
   async findOne(id: string) {

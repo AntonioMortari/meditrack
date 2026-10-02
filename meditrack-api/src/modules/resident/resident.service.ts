@@ -1,13 +1,31 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { ResidentsRepository } from './repositories/residents.repository';
+import { CacheService } from '../../infra/cache/cache.service';
+import { CacheKeys, CachePrefix, CacheTtl } from '../../infra/cache/cache-keys';
 
 @Injectable()
 export class ResidentService {
-  constructor(private residentsRepository: ResidentsRepository) {}
+  constructor(
+    private residentsRepository: ResidentsRepository,
+    private cache: CacheService,
+  ) {}
+
+  // Prescriptions and dose events embed resident data (and are removed by cascade),
+  // so any resident write also invalidates them and the reports built on top.
+  private async invalidate(id?: string) {
+    await this.cache.del(CacheKeys.residentsStats, ...(id ? [CacheKeys.resident(id)] : []));
+    await this.cache.delByPrefix(CachePrefix.prescriptions);
+    await this.cache.delByPrefix(CachePrefix.reports);
+  }
 
   async findAll() {
-    const since = new Date(Date.now() - 30 * 86400000);
-    const residents = await this.residentsRepository.findAllWithStats(since);
+    // Cache only the expensive query; fields that depend on the current time
+    // (nextDose) are derived on every request below.
+    const residents =
+      (await this.cache.getOrSet(CacheKeys.residentsStats, CacheTtl.residentsStats, () => {
+        const since = new Date(Date.now() - 30 * 86400000);
+        return this.residentsRepository.findAllWithStats(since);
+      })) ?? [];
     const now = new Date();
     const nowMinutes = now.getHours() * 60 + now.getMinutes();
 
@@ -51,7 +69,9 @@ export class ResidentService {
   }
 
   async findOne(id: string) {
-    const resident = await this.residentsRepository.findById(id);
+    const resident = await this.cache.getOrSet(CacheKeys.resident(id), CacheTtl.list, () =>
+      this.residentsRepository.findById(id),
+    );
     if (!resident) {
       throw new NotFoundException('Resident not found');
     }
@@ -59,14 +79,20 @@ export class ResidentService {
   }
 
   async create(data: any) {
-    return this.residentsRepository.create(data);
+    const created = await this.residentsRepository.create(data);
+    await this.invalidate();
+    return created;
   }
 
   async update(id: string, data: any) {
-    return this.residentsRepository.update(id, data);
+    const updated = await this.residentsRepository.update(id, data);
+    await this.invalidate(id);
+    return updated;
   }
 
   async remove(id: string) {
-    return this.residentsRepository.remove(id);
+    const removed = await this.residentsRepository.remove(id);
+    await this.invalidate(id);
+    return removed;
   }
 }

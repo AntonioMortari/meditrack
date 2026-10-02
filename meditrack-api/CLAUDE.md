@@ -130,6 +130,15 @@ Dump de referência do banco em `db-dump/meditrack_postgres.sql` (ver `db-dump/R
   `del`, `delByPrefix` (SCAN), `incr`, flags com TTL. **Qualquer falha do Redis vira cache miss**
   (a API nunca cai por causa do cache). Sem `REDIS_URL` o cache/rate limit ficam desligados.
 - Chaves e TTLs centralizados em `src/infra/cache/cache-keys.ts`; prefixo real `meditrack:v1:`.
+- **Cache-aside nos services** (invalidação explícita após cada escrita; chaves em `cache-keys.ts`):
+  - `residents`: só a query pesada de `findAll` (`residents:stats`, 120s) é cacheada; campos que
+    dependem da hora (`nextDose`) são derivados a cada request. `findOne` 5 min.
+  - `prescriptions` (lista/item, 2 min), `professionals` (5 min), `users/me` e lista de admins (60s).
+  - Escrita em resident invalida também prescriptions e `reports:*` (nome embutido, `Cascade`);
+    escrita em prescription invalida `residents:stats` e `reports:*`.
+  - **Se criar endpoint que escreva `DoseEvent`**, invalide `residents:stats` e `reports:*`
+    (`CachePrefix.reports`) — hoje o cache de relatórios só é invalidado por writes de
+    resident/prescription e pelo TTL.
 - Specs unitários usam `FakeRedis` (`src/infra/cache/fake-redis.ts`); e2e usam Redis real.
 
 ## Convenções ao mexer no código

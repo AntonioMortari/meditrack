@@ -1,16 +1,29 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { ProfessionalsRepository } from './repositories/professionals.repository';
+import { CacheService } from '../../infra/cache/cache.service';
+import { CacheKeys, CacheTtl } from '../../infra/cache/cache-keys';
 
 @Injectable()
 export class ProfessionalService {
-  constructor(private professionalsRepository: ProfessionalsRepository) {}
+  constructor(
+    private professionalsRepository: ProfessionalsRepository,
+    private cache: CacheService,
+  ) {}
+
+  private async invalidate(id?: string) {
+    await this.cache.del(CacheKeys.professionalsList, ...(id ? [CacheKeys.professional(id)] : []));
+  }
 
   async findAll() {
-    return this.professionalsRepository.findAll();
+    return this.cache.getOrSet(CacheKeys.professionalsList, CacheTtl.list, () =>
+      this.professionalsRepository.findAll(),
+    );
   }
 
   async findOne(id: string) {
-    const professional = await this.professionalsRepository.findById(id);
+    const professional = await this.cache.getOrSet(CacheKeys.professional(id), CacheTtl.list, () =>
+      this.professionalsRepository.findById(id),
+    );
     if (!professional) {
       throw new NotFoundException('Professional not found');
     }
@@ -28,14 +41,20 @@ export class ProfessionalService {
         .map((p: string) => p[0]?.toUpperCase() ?? "")
         .join("");
     }
-    return this.professionalsRepository.create(data);
+    const created = await this.professionalsRepository.create(data);
+    await this.invalidate();
+    return created;
   }
 
   async update(id: string, data: any) {
-    return this.professionalsRepository.update(id, data);
+    const updated = await this.professionalsRepository.update(id, data);
+    await this.invalidate(id);
+    return updated;
   }
 
   async remove(id: string) {
-    return this.professionalsRepository.remove(id);
+    const removed = await this.professionalsRepository.remove(id);
+    await this.invalidate(id);
+    return removed;
   }
 }
