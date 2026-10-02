@@ -42,10 +42,16 @@ padrão Controller → Service → Repository (quando há acesso a dados mais el
 
 ### Autenticação (`modules/auth`)
 - `POST /auth/login` (rota `@Public()`, sem guard) — valida email/senha com bcrypt e devolve um
-  `access_token` JWT (`sub`, `email`, `role` no payload).
+  `access_token` JWT (`sub`, `email`, `role` no payload, mais `jti` único). Limite de **5 falhas
+  em 15 min por IP+email** (responde 429; contador no Redis, zera no sucesso).
+- `POST /auth/logout` (autenticado) — revoga o token: o `jti` entra numa denylist no Redis com TTL
+  igual ao tempo restante do JWT. Sem Redis a revogação não funciona (o logout só responde ok).
 - `JwtAuthGuard` (`shared/guards/jwt-auth.guard.ts`) protege as demais rotas globalmente exceto
   as marcadas com `@Public()`. `JwtStrategy` (`modules/auth/strategies/jwt.strategy.ts`) valida o
-  token.
+  token; o usuário carregado é cacheado (60s, sem hash de senha) e invalidado em
+  update/remove de admin. `JWT_SECRET` é **obrigatório** (a API não sobe sem ele).
+  `User.lastAccess` é registrado num hash do Redis a cada request autenticado e gravado no
+  Postgres em lote (1 min) por `LastAccessService`.
 - `RolesGuard` + decorator `@Roles(...)` (`shared/guards/roles.guard.ts`,
   `shared/decorators/roles.decorator.ts`) restringem endpoints por papel.
 
