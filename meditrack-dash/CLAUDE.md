@@ -35,6 +35,8 @@ Todas as chamadas passam por `/api` (same-origin), evitando CORS:
 - **Dev:** `vite.config.ts` faz proxy `/api → http://localhost:3000` (removendo o prefixo).
 - **Produção:** o Cloudflare Worker (`src/server.ts`) faz o mesmo proxy `/api → API_URL`
   (definido em `wrangler.jsonc`).
+- O Worker repassa o IP real do cliente (`cf-connecting-ip` → `X-Forwarded-For`) para o rate limit da
+  API (ver `TRUST_PROXY` em `meditrack-api/CLAUDE.md`).
 - Alternativa: apontar `VITE_API_URL` direto para o domínio da API (requer `CORS_ORIGIN`
   configurado no backend).
 

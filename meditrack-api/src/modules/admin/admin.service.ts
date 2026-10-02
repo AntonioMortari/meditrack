@@ -3,10 +3,19 @@ import * as bcrypt from 'bcrypt';
 import { CreateAdminDto } from './dto/create-admin.dto';
 import { UpdateAdminDto } from './dto/update-admin.dto';
 import { UsersRepository } from '../users/repositories/users.repository';
+import { CacheService } from '../../infra/cache/cache.service';
+import { CacheKeys, CacheTtl } from '../../infra/cache/cache-keys';
 
 @Injectable()
 export class AdminService {
-  constructor(private usersRepository: UsersRepository) {}
+  constructor(
+    private usersRepository: UsersRepository,
+    private cache: CacheService,
+  ) {}
+
+  private async invalidateUser(id: string) {
+    await this.cache.del(CacheKeys.user(id), CacheKeys.usersMe(id), CacheKeys.adminList);
+  }
 
   async createAdmin(createAdminDto: CreateAdminDto) {
     const existing = await this.usersRepository.findByEmail(createAdminDto.email);
@@ -30,13 +39,16 @@ export class AdminService {
       },
     });
 
+    await this.cache.del(CacheKeys.adminList);
     const { password: _, ...result } = user;
     return result;
   }
 
   async findAll() {
-    const users = await this.usersRepository.findMany();
-    return users.map(({ password, ...user }) => user);
+    return this.cache.getOrSet(CacheKeys.adminList, CacheTtl.user, async () => {
+      const users = await this.usersRepository.findMany();
+      return users.map(({ password, ...user }) => user);
+    });
   }
 
   async findOne(id: string) {
@@ -68,6 +80,7 @@ export class AdminService {
     }
 
     const updatedUser = await this.usersRepository.update(id, updateData);
+    await this.invalidateUser(id);
     const { password: _, ...result } = updatedUser;
     return result;
   }
@@ -76,6 +89,7 @@ export class AdminService {
     const user = await this.usersRepository.findById(id);
     if (!user) throw new NotFoundException('Admin not found');
     await this.usersRepository.remove(id);
+    await this.invalidateUser(id);
     return { success: true };
   }
 }
