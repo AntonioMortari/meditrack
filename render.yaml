@@ -12,3 +12,15 @@ services:
         sync: false
       - key: CORS_ORIGIN
         sync: false
+      - key: REDIS_URL
+        fromService:
+          type: keyvalue
+          name: meditrack-redis
+          property: connectionString
+
+  # Render Key Value (Redis-compatible): cache, rate limit and token revocation.
+  - type: keyvalue
+    name: meditrack-redis
+    plan: free
+    maxmemoryPolicy: allkeys-lru
+    ipAllowList: [] # only reachable from services in the same Render account/region

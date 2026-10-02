@@ -8,6 +8,7 @@ de medicamentos), profissionais de saúde, administradores e relatórios de ades
 
 - **NestJS 11** (Express) — framework HTTP, DI, decorators
 - **Prisma 7** + `@prisma/adapter-pg` — ORM sobre **PostgreSQL**
+- **Redis** (`ioredis`) — cache-aside, rate limit e revogação de token (opcional, ver abaixo)
 - **JWT** (`@nestjs/jwt` + `passport-jwt`) — autenticação stateless
 - **bcrypt** — hash de senhas
 - **class-validator` / `class-transformer** — validação de DTOs (`ValidationPipe` global com
@@ -19,7 +20,7 @@ de medicamentos), profissionais de saúde, administradores e relatórios de ades
 
 ```bash
 cp .env.example .env
-docker compose up -d db       # só o Postgres, porta 5433
+docker compose up -d db redis # Postgres (5433) e Redis (6379)
 npm install
 npx prisma migrate deploy     # aplica migrations
 npm run seed                  # popula dados de exemplo (residentes, prescrições, doses, etc.)
@@ -29,7 +30,7 @@ npm run start:dev             # API em http://localhost:3000
 Ou tudo via Docker: `docker compose up --build` (o container roda `prisma migrate deploy`
 antes de subir).
 
-Variáveis de ambiente (`.env.example`): `DATABASE_URL`, `JWT_SECRET`, `PORT` (default 3000),
+Variáveis de ambiente (`.env.example`): `DATABASE_URL`, `JWT_SECRET`, `REDIS_URL` (opcional), `PORT` (default 3000),
 `CORS_ORIGIN` (allow-list separada por vírgula; vazio em dev reflete a origin da requisição).
 
 Scripts úteis: `npm run lint`, `npm run test`, `npm run test:e2e`, `npm run format`.
@@ -116,6 +117,14 @@ Dump de referência do banco em `db-dump/meditrack_postgres.sql` (ver `db-dump/R
 - CORS: `CORS_ORIGIN` (lista separada por vírgula) ou reflete a origin (dev).
 - Front-end consome via mesma origem em `/api` (proxy), evitando CORS em produção — ver README
   raiz do monorepo.
+
+## Redis (`src/infra/redis`, `src/infra/cache`)
+
+- `RedisService` (conexão ioredis) e `CacheService` (módulo global `CacheModule`): `getOrSet`,
+  `del`, `delByPrefix` (SCAN), `incr`, flags com TTL. **Qualquer falha do Redis vira cache miss**
+  (a API nunca cai por causa do cache). Sem `REDIS_URL` o cache/rate limit ficam desligados.
+- Chaves e TTLs centralizados em `src/infra/cache/cache-keys.ts`; prefixo real `meditrack:v1:`.
+- Specs unitários usam `FakeRedis` (`src/infra/cache/fake-redis.ts`); e2e usam Redis real.
 
 ## Convenções ao mexer no código
 
