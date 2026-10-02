@@ -100,7 +100,10 @@ padrão Controller → Service → Repository (quando há acesso a dados mais el
   delta vs. período anterior), série diária de adesão, breakdown por residente (programadas,
   confirmadas, puladas, atrasadas, taxa), média de atraso em minutos. Toda a lógica de cálculo
   vive em `reports.service.ts` (sem tabelas agregadas — calcula on-the-fly a partir de
-  `DoseEvent`).
+  `DoseEvent`). **Ambos são cacheados no Redis**: `reports:dashboard` (30s) e
+  `reports:summary:<period>:<residentId>:<drug>` (60s; `period` normalizado para 7/30/month e
+  filtros acima de 64/100 caracteres não são cacheados). Invalidados por writes de resident e
+  prescription.
 
 ## Banco de dados (`prisma/schema.prisma`)
 

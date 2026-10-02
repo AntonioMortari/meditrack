@@ -71,6 +71,23 @@ describe('Cache-aside reads (e2e)', () => {
     expect(after.body.find((p: any) => p.id === presc.body.id)).toBeUndefined();
   });
 
+  it('reports are cached and invalidated by prescription writes', async () => {
+    const dash1 = await http().get('/reports/dashboard').set(auth).expect(200);
+    expect(await redis.client!.exists('meditrack:v1:reports:dashboard')).toBe(1);
+    await http().get('/reports/summary?period=30').set(auth).expect(200);
+    expect(await redis.client!.exists('meditrack:v1:reports:summary:30:all:all')).toBe(1);
+    expect(dash1.body).toHaveProperty('stats');
+
+    const resident = await http()
+      .post('/residents')
+      .set(auth)
+      .send({ name: 'Report Test', initials: 'RT', room: '2', age: 70 })
+      .expect(201);
+    expect(await redis.client!.exists('meditrack:v1:reports:dashboard')).toBe(0);
+    expect(await redis.client!.exists('meditrack:v1:reports:summary:30:all:all')).toBe(0);
+    await http().delete(`/residents/${resident.body.id}`).set(auth).expect(200);
+  });
+
   it('keeps serving when Redis is unavailable for a request', async () => {
     const spy = jest.spyOn(redis.client!, 'get').mockRejectedValue(new Error('down'));
     await http().get('/professionals').set(auth).expect(200);

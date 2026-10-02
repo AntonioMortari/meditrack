@@ -1,5 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { PrismaService } from '../../infra/database/prisma.service';
+import { CacheService } from '../../infra/cache/cache.service';
+import { CacheKeys, CacheTtl } from '../../infra/cache/cache-keys';
 
 const DAY_LABELS = ['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb'];
 
@@ -22,7 +24,10 @@ type SummaryFilters = {
 
 @Injectable()
 export class ReportsService {
-  constructor(private prisma: PrismaService) {}
+  constructor(
+    private prisma: PrismaService,
+    private cache: CacheService,
+  ) {}
 
   private periodToDays(period?: string): number {
     if (period === '30') return 30;
@@ -30,7 +35,35 @@ export class ReportsService {
     return 7;
   }
 
+  /**
+   * Cached per (period, resident, drug). `residentId`/`drug` come from the query
+   * string, so oversized values bypass the cache to keep key cardinality bounded.
+   */
   async summary(filters: SummaryFilters) {
+    const period = ['30', 'month'].includes(filters.period ?? '') ? filters.period! : '7';
+    const residentId = filters.residentId || 'all';
+    const drug = filters.drug || 'all';
+
+    if (residentId.length > 64 || drug.length > 100) {
+      return this.computeSummary(filters);
+    }
+    const key = CacheKeys.reportsSummary(
+      period,
+      encodeURIComponent(residentId),
+      encodeURIComponent(drug),
+    );
+    return (await this.cache.getOrSet(key, CacheTtl.reportsSummary, () =>
+      this.computeSummary(filters),
+    ))!;
+  }
+
+  async dashboard() {
+    return (await this.cache.getOrSet(CacheKeys.reportsDashboard, CacheTtl.reportsDashboard, () =>
+      this.computeDashboard(),
+    ))!;
+  }
+
+  private async computeSummary(filters: SummaryFilters) {
     const days = this.periodToDays(filters.period);
     const now = new Date();
     const periodStart = startOfDay(new Date(now.getTime() - (days - 1) * 86400000));
@@ -165,7 +198,7 @@ export class ReportsService {
     };
   }
 
-  async dashboard() {
+  private async computeDashboard() {
     const now = new Date();
     const todayStart = startOfDay(now);
     const todayEnd = new Date(todayStart.getTime() + 86400000);
