@@ -142,6 +142,12 @@ Dump de referência do banco em `db-dump/meditrack_postgres.sql` (ver `db-dump/R
   - **Se criar endpoint que escreva `DoseEvent`**, invalide `residents:stats` e `reports:*`
     (`CachePrefix.reports`) — hoje o cache de relatórios só é invalidado por writes de
     resident/prescription e pelo TTL.
+- **Rate limit global** (`@nestjs/throttler` + `RedisThrottlerStorage`, script Lua atômico, fallback
+  em memória se o Redis falhar): padrão 100 req/60s por IP+rota (`THROTTLE_LIMIT`,
+  `THROTTLE_TTL_SECONDS`). Atrás de proxy defina `TRUST_PROXY` (nº de hops; ex.: 2 = Worker +
+  load balancer) para que o IP seja o do cliente — sem isso todos compartilham o IP do proxy e o
+  limite. Não defina se a API for acessada direto (X-Forwarded-For seria forjável).
+  O Worker do dash repassa `cf-connecting-ip` como `X-Forwarded-For`.
 - Specs unitários usam `FakeRedis` (`src/infra/cache/fake-redis.ts`); e2e usam Redis real.
 
 ## Convenções ao mexer no código
