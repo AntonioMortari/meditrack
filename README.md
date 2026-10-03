@@ -43,7 +43,7 @@ O contêiner da API aplica as migrações e, **se o banco estiver vazio**, carre
 
 ### Roteiro de demonstração (PostgreSQL + Redis)
 
-**Automático** — executa os passos abaixo e mostra as chaves do Redis e seus TTLs:
+**Automático** — executa os passos abaixo e mostra, em cada um, o **SQL executado no PostgreSQL**, os **comandos Redis enviados pela API** e as chaves com seus TTLs (`--all` inclui também os comandos do rate limit global):
 
 ```bash
 docker compose exec api node scripts/demo.js
