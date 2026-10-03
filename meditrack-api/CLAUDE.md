@@ -30,7 +30,8 @@ npm run start:dev             # API em http://localhost:3000
 Ou tudo via Docker: `docker compose up --build` (o container roda `prisma migrate deploy`,
 carrega o seed **só se o banco estiver vazio** — `SEED_ON_START=true` + `SEED_ONLY_IF_EMPTY` — e
 sobe a API; o compose define healthcheck em `/health`). Roteiro de demonstração Postgres + Redis:
-`docker compose exec api node scripts/demo.js` (`scripts/demo.js`).
+`docker compose exec api node scripts/demo.js` (`scripts/demo.js`): mostra o SQL real (via
+`pg_stat_statements`, habilitado no `db` do compose) e os comandos Redis da API (via `MONITOR`).
 
 Variáveis de ambiente (`.env.example`): `DATABASE_URL`, `JWT_SECRET`, `REDIS_URL` (opcional), `PORT` (default 3000),
 `CORS_ORIGIN` (allow-list separada por vírgula; vazio em dev reflete a origin da requisição).
