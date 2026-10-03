@@ -1,8 +1,5 @@
-# Optional: publishes PostgreSQL and Redis on the host (e.g. to use a GUI or a local redis-cli).
-#
+# Publishes PostgreSQL and Redis on the host:
 #   docker compose -f docker-compose.yml -f docker-compose.ports.yml up --build
-#
-# Host ports can be changed in the .env file (DB_PORT, REDIS_PORT).
 services:
   db:
     ports:

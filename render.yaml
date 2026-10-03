@@ -18,7 +18,6 @@ services:
           name: meditrack-redis
           property: connectionString
 
-  # Render Key Value (Redis-compatible): cache, rate limit and token revocation.
   - type: keyvalue
     name: meditrack-redis
     plan: free

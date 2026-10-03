@@ -1,11 +1,4 @@
-/**
- * Roteiro de demonstração PostgreSQL + Redis, executado dentro do contêiner da API:
- *
- *   docker compose exec api node scripts/demo.js
- *
- * Cada passo mostra o que a API fez e o que apareceu no Redis (chaves e TTL).
- * Sai com código != 0 se algum passo não se comportar como esperado.
- */
+// Roteiro de demonstração PostgreSQL + Redis: docker compose exec api node scripts/demo.js
 const Redis = require('ioredis');
 
 const API = process.env.DEMO_API_URL || 'http://localhost:3000';

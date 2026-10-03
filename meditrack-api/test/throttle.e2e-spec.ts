@@ -1,4 +1,3 @@
-/** Requires running Postgres + Redis, see redis.e2e-spec.ts. */
 import { Test } from '@nestjs/testing';
 import { INestApplication } from '@nestjs/common';
 import request from 'supertest';
@@ -16,7 +15,7 @@ describe('Global throttling (e2e)', () => {
     app = moduleRef.createNestApplication();
     await app.init();
     redis = app.get(RedisService);
-    // other specs hit the same route/IP and leave counters behind
+    // other specs leave counters behind
     await clearThrottleKeys();
   });
 

@@ -3,10 +3,6 @@ import { RedisService } from '../redis/redis.service';
 
 const PREFIX = 'meditrack:v1:';
 
-/**
- * Thin, failure-tolerant wrapper around Redis. Every method swallows Redis
- * errors (logging them) so the API keeps working when the cache is down.
- */
 @Injectable()
 export class CacheService {
   private readonly logger = new Logger(CacheService.name);
@@ -49,10 +45,7 @@ export class CacheService {
     );
   }
 
-  /**
-   * Cache-aside. `null`/`undefined` results are not cached so a later
-   * create is visible immediately.
-   */
+  /** `null`/`undefined` results are not cached. */
   async getOrSet<T>(
     key: string,
     ttlSeconds: number,
@@ -72,7 +65,6 @@ export class CacheService {
     await this.safe('del', () => this.redis.client!.del(...keys.map((k) => this.key(k))), 0);
   }
 
-  /** Deletes every key under `prefix` using SCAN (never KEYS). */
   async delByPrefix(prefix: string): Promise<void> {
     await this.safe(
       'delByPrefix',
@@ -96,7 +88,7 @@ export class CacheService {
     );
   }
 
-  /** INCR a counter, setting the TTL on first hit. Returns 0 if Redis is down. */
+  /** Returns 0 if Redis is down. */
   async incr(key: string, ttlSeconds: number): Promise<number> {
     return this.safe(
       'incr',

@@ -10,9 +10,8 @@ import { LoggingInterceptor } from './shared/interceptors/logging.interceptor';
 async function bootstrap() {
   const app = await NestFactory.create<NestExpressApplication>(AppModule);
 
-  // Number of reverse proxies in front of the API (e.g. 2 = Cloudflare Worker + Render LB).
-  // Needed so req.ip (rate limit key) is the real client, not the proxy. Leave unset when
-  // the API is reached directly: trusting X-Forwarded-For there would make the IP spoofable.
+  // Reverse proxy hops, so req.ip is the real client. Leave unset when reached directly
+  // (X-Forwarded-For would be spoofable).
   const trustProxy = process.env.TRUST_PROXY;
   if (trustProxy) {
     app.set('trust proxy', /^\d+$/.test(trustProxy) ? Number(trustProxy) : trustProxy);

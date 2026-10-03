@@ -10,8 +10,7 @@ export class ResidentService {
     private cache: CacheService,
   ) {}
 
-  // Prescriptions and dose events embed resident data (and are removed by cascade),
-  // so any resident write also invalidates them and the reports built on top.
+  // Prescriptions and reports embed resident data, so resident writes invalidate them too.
   private async invalidate(id?: string) {
     await this.cache.del(CacheKeys.residentsStats, ...(id ? [CacheKeys.resident(id)] : []));
     await this.cache.delByPrefix(CachePrefix.prescriptions);
@@ -19,8 +18,7 @@ export class ResidentService {
   }
 
   async findAll() {
-    // Cache only the expensive query; fields that depend on the current time
-    // (nextDose) are derived on every request below.
+    // Only the query is cached; nextDose depends on the current time.
     const residents =
       (await this.cache.getOrSet(CacheKeys.residentsStats, CacheTtl.residentsStats, () => {
         const since = new Date(Date.now() - 30 * 86400000);

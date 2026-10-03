@@ -34,7 +34,6 @@ export class JwtStrategy extends PassportStrategy(Strategy) {
       throw new UnauthorizedException('Token revoked');
     }
 
-    // Cached without the password hash; invalidated by AdminService on update/remove.
     const user = await this.cache.getOrSet(CacheKeys.user(payload.sub), CacheTtl.user, async () => {
       const found = await this.prisma.user.findUnique({ where: { id: payload.sub } });
       if (!found) return null;

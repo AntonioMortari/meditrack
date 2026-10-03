@@ -54,7 +54,6 @@ export class AuthService {
     };
   }
 
-  /** Denylists the token's jti until it would have expired anyway. */
   async logout(jti?: string, exp?: number) {
     if (jti && exp) {
       const ttl = exp - Math.floor(Date.now() / 1000);

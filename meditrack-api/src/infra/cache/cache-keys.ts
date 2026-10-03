@@ -2,7 +2,6 @@ export const CacheKeys = {
   user: (id: string) => `user:${id}`,
   usersMe: (id: string) => `users:me:${id}`,
   adminList: 'admin:list',
-  // Raw resident rows with prescriptions/doseEvents; derived fields (nextDose) are computed per request.
   residentsStats: 'residents:stats',
   resident: (id: string) => `residents:${id}`,
   professionalsList: 'professionals:list',
@@ -14,7 +13,6 @@ export const CacheKeys = {
     `reports:summary:${period}:${residentId}:${drug}`,
 } as const;
 
-/** Prefixes used with `delByPrefix`. */
 export const CachePrefix = {
   prescriptions: 'prescriptions:',
   reports: 'reports:',
