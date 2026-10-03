@@ -1,4 +1,5 @@
 import { Link } from "@tanstack/react-router";
+import { FormSelect } from "@/components/FormSelect";
 
 export type ProfessionalFormValues = {
   name: string;
@@ -109,17 +110,13 @@ export function ProfessionalForm({
                 />
               </Field>
               <Field label="Função" required>
-                <select
-                  className={inputClass}
+                <FormSelect
                   value={values.role}
-                  onChange={(e) => set("role", e.target.value)}
+                  onChange={(v) => set("role", v)}
+                  options={roleOptions.map((r) => ({ value: r, label: r }))}
+                  placeholder="Selecione..."
                   required
-                >
-                  <option value="" disabled>Selecione...</option>
-                  {roleOptions.map((r) => (
-                    <option key={r} value={r}>{r}</option>
-                  ))}
-                </select>
+                />
               </Field>
               <Field label="Registro profissional" hint="Ex.: COREN-SP 12345">
                 <input

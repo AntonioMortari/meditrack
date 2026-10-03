@@ -2,6 +2,20 @@ import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { AdminShell } from "@/components/AdminShell";
+import { FormSelect } from "@/components/FormSelect";
+import { TablePagination } from "@/components/TablePagination";
+import { normalizeText, usePaginatedSearch } from "@/hooks/use-paginated-search";
+import { Dialog, DialogClose, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 import { getPrescriptions, createPrescription, updatePrescription, deletePrescription, getResidents } from "@/lib/api";
 import { exportTablePdf } from "@/lib/pdf";
 import { requireAuth } from "@/lib/auth";
@@ -19,6 +33,8 @@ export const Route = createFileRoute("/medicamentos")({
 });
 
 type Status = "Ativa" | "Pausada" | "Encerrada";
+const STATUS_OPTIONS: Status[] = ["Ativa", "Pausada", "Encerrada"];
+const FREQUENCY_OPTIONS = ["1x ao dia", "2x ao dia", "3x ao dia", "1x por semana", "Se necessário"];
 type DrugIcon = "pill" | "medication" | "vaccines";
 
 type Prescription = {
@@ -63,6 +79,12 @@ function StatusBadge({ status }: { status: Status }) {
   );
 }
 
+function matchPrescription(p: Prescription, q: string) {
+  return [p.drug, p.resident, p.dose, p.frequency, p.status, (p.times ?? []).join(" ")].some((v) =>
+    normalizeText(v ?? "").includes(q),
+  );
+}
+
 function MedicamentosPage() {
   const [rows, setRows] = useState<Prescription[]>([]);
   const [residents, setResidents] = useState<Resident[]>([]);
@@ -70,6 +92,10 @@ function MedicamentosPage() {
   const [editing, setEditing] = useState<Prescription | null>(null);
   const [showModal, setShowModal] = useState(false);
   const [deleteTarget, setDeleteTarget] = useState<Prescription | null>(null);
+  const [deleteOpen, setDeleteOpen] = useState(false);
+  // Remonta o formulário a cada abertura; editing/deleteTarget não são limpos ao fechar
+  // para o conteúdo continuar visível durante a animação de saída.
+  const [formKey, setFormKey] = useState(0);
 
   const fetchData = async () => {
     setLoading(true);
@@ -89,8 +115,8 @@ function MedicamentosPage() {
   }, []);
 
 
-  const openNew = () => { setEditing(null); setShowModal(true); };
-  const openEdit = (p: Prescription) => { setEditing(p); setShowModal(true); };
+  const openNew = () => { setEditing(null); setFormKey((k) => k + 1); setShowModal(true); };
+  const openEdit = (p: Prescription) => { setEditing(p); setFormKey((k) => k + 1); setShowModal(true); };
 
   const handleSave = async (data: any) => {
     try {
@@ -103,7 +129,6 @@ function MedicamentosPage() {
       }
       fetchData();
       setShowModal(false);
-      setEditing(null);
     } catch (err: any) {
       toast.error(err.message || "Falha ao salvar prescrição");
     }
@@ -115,23 +140,23 @@ function MedicamentosPage() {
       await deletePrescription(deleteTarget.id);
       setRows((prev) => prev.filter((r) => r.id !== deleteTarget.id));
       toast.success("Prescrição removida com sucesso");
-      setDeleteTarget(null);
+      setDeleteOpen(false);
     } catch (err: any) {
       toast.error(err.message || "Falha ao remover prescrição");
     }
   };
 
   const handleExport = () => {
-    if (rows.length === 0) {
+    if (filtered.length === 0) {
       toast.error("Não há prescrições para exportar");
       return;
     }
     exportTablePdf({
       title: "Prescrições de Medicamentos",
-      subtitle: `${rows.length} prescrições cadastradas`,
+      subtitle: `${filtered.length} prescrições${query ? " (filtradas)" : " cadastradas"}`,
       filename: `meditrack-prescricoes-${new Date().toISOString().split("T")[0]}.pdf`,
       head: ["Medicamento", "Residente", "Dosagem", "Frequência", "Horários", "Status"],
-      body: rows.map((r) => [
+      body: filtered.map((r) => [
         r.drug,
         r.resident,
         r.dose,
@@ -142,6 +167,9 @@ function MedicamentosPage() {
     });
     toast.success("PDF gerado com sucesso");
   };
+
+  const { query, setQuery, page, setPage, pageCount, pageSize, total, filtered, pageItems } =
+    usePaginatedSearch(rows, { match: matchPrescription });
 
   const activePrescriptions = rows.filter(r => r.status === "Ativa").length;
   const uniqueDrugs = new Set(rows.map(r => r.drug)).size;
@@ -175,6 +203,8 @@ function MedicamentosPage() {
         <div className="flex-1 flex items-center gap-2 rounded-xl border border-input bg-card px-3 py-2.5">
           <span className="material-symbols-outlined text-muted-foreground" style={{ fontSize: 20 }}>search</span>
           <input
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
             placeholder="Buscar medicamento, residente ou prescrição…"
             className="flex-1 bg-transparent text-sm focus:outline-none placeholder:text-muted-foreground"
           />
@@ -220,7 +250,7 @@ function MedicamentosPage() {
               </tr>
             </thead>
             <tbody className="divide-y divide-border">
-              {rows.map((r) => (
+              {pageItems.map((r) => (
                 <tr key={r.id} className="hover:bg-muted/30 transition">
                   <td className="px-5 py-4">
                     <div className="flex items-center gap-3">
@@ -254,7 +284,7 @@ function MedicamentosPage() {
                       </button>
                       <button
                         aria-label="Excluir"
-                        onClick={() => setDeleteTarget(r)}
+                        onClick={() => { setDeleteTarget(r); setDeleteOpen(true); }}
                         className="rounded-lg p-2 text-muted-foreground hover:bg-destructive/10 hover:text-destructive transition"
                       >
                         <span className="material-symbols-outlined" style={{ fontSize: 20 }}>delete</span>
@@ -263,10 +293,10 @@ function MedicamentosPage() {
                   </td>
                 </tr>
               ))}
-              {rows.length === 0 && (
+              {pageItems.length === 0 && (
                 <tr>
                   <td colSpan={7} className="px-5 py-10 text-center text-sm text-muted-foreground">
-                    Nenhuma prescrição cadastrada.
+                    {rows.length === 0 ? "Nenhuma prescrição cadastrada." : `Nenhum resultado para “${query}”.`}
                   </td>
                 </tr>
               )}
@@ -275,41 +305,43 @@ function MedicamentosPage() {
         )}
       </div>
 
-        <div className="flex items-center justify-between gap-3 px-5 py-4 border-t border-border">
-          <p className="text-sm text-muted-foreground">
-            <span className="font-semibold text-foreground">{rows.length}</span>{" "}
-            {rows.length === 1 ? "prescrição cadastrada" : "prescrições cadastradas"}
-          </p>
-        </div>
+        <TablePagination
+          page={page}
+          pageCount={pageCount}
+          total={total}
+          pageSize={pageSize}
+          onPageChange={setPage}
+          noun={{ singular: "prescrição", plural: "prescrições" }}
+        />
       </section>
 
-      {showModal && (
-        <PrescriptionModal
-          initial={editing}
-          residents={residents}
-          onClose={() => { setShowModal(false); setEditing(null); }}
-          onSave={handleSave}
-        />
+      <PrescriptionModal
+        key={formKey}
+        open={showModal}
+        initial={editing}
+        residents={residents}
+        onClose={() => setShowModal(false)}
+        onSave={handleSave}
+      />
 
-      )}
-
-      {deleteTarget && (
-        <ConfirmDeleteDialog
-          target={deleteTarget}
-          onCancel={() => setDeleteTarget(null)}
-          onConfirm={handleDelete}
-        />
-      )}
+      <ConfirmDeleteDialog
+        target={deleteTarget}
+        open={deleteOpen}
+        onCancel={() => setDeleteOpen(false)}
+        onConfirm={handleDelete}
+      />
     </AdminShell>
   );
 }
 
 function PrescriptionModal({
+  open,
   initial,
   residents,
   onClose,
   onSave,
 }: {
+  open: boolean;
   initial: Prescription | null;
   residents: Resident[];
   onClose: () => void;
@@ -334,12 +366,6 @@ function PrescriptionModal({
   const [endDate, setEndDate] = useState(initial?.endDate?.split("T")[0] ?? "");
   const [notes, setNotes] = useState(initial?.notes ?? "");
 
-
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [onClose]);
 
   const addTime = () => {
     if (newTime && !times.includes(newTime)) {
@@ -367,40 +393,34 @@ function PrescriptionModal({
 
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-foreground/40 backdrop-blur-sm" onClick={onClose}>
-      <div
-        className="w-full max-w-2xl max-h-[90vh] overflow-y-auto rounded-2xl bg-card border border-border shadow-xl"
-        onClick={(e) => e.stopPropagation()}
-      >
-        <div className="flex items-center justify-between px-6 py-4 border-b border-border sticky top-0 bg-card z-10">
+    <Dialog open={open} onOpenChange={(o) => !o && onClose()}>
+      <DialogContent hideClose className="max-w-2xl max-h-[90vh] gap-0 overflow-y-auto p-0 sm:rounded-2xl">
+        <div className="flex items-center justify-between px-6 py-4 border-b border-border sticky top-0 bg-background z-10">
           <div className="flex items-center gap-3">
             <div className="h-10 w-10 rounded-xl bg-primary-soft text-primary flex items-center justify-center">
               <span className="material-symbols-outlined icon-fill" style={{ fontSize: 22 }}>prescriptions</span>
             </div>
             <div>
-              <h3 className="text-lg font-bold text-foreground">{isEdit ? "Editar Prescrição" : "Nova Prescrição"}</h3>
-              <p className="text-xs text-muted-foreground">
+              <DialogTitle className="text-lg font-bold text-foreground">{isEdit ? "Editar Prescrição" : "Nova Prescrição"}</DialogTitle>
+              <DialogDescription className="text-xs text-muted-foreground">
                 {isEdit ? "Atualize os dados da prescrição" : "Cadastre uma nova prescrição médica"}
-              </p>
+              </DialogDescription>
             </div>
           </div>
-          <button onClick={onClose} className="rounded-lg p-2 text-muted-foreground hover:bg-accent hover:text-foreground transition">
+          <DialogClose aria-label="Fechar" className="rounded-lg p-2 text-muted-foreground hover:bg-accent hover:text-foreground transition">
             <span className="material-symbols-outlined" style={{ fontSize: 22 }}>close</span>
-          </button>
+          </DialogClose>
         </div>
 
         <form className="p-6 space-y-5" onSubmit={submit}>
           <Field label="Residente" icon="person">
-            <select
+            <FormSelect
+              bare
               value={residentId}
-              onChange={(e) => setResidentId(e.target.value)}
-              className="w-full bg-transparent text-sm focus:outline-none"
-            >
-              <option value="">Selecione um residente…</option>
-              {residents.map(r => (
-                <option key={r.id} value={r.id}>{r.name}</option>
-              ))}
-            </select>
+              onChange={setResidentId}
+              options={residents.map((r) => ({ value: r.id, label: r.name }))}
+              placeholder="Selecione um residente…"
+            />
           </Field>
 
 
@@ -424,17 +444,12 @@ function PrescriptionModal({
             </Field>
 
             <Field label="Frequência" icon="schedule">
-              <select
+              <FormSelect
+                bare
                 value={frequency}
-                onChange={(e) => setFrequency(e.target.value)}
-                className="w-full bg-transparent text-sm focus:outline-none"
-              >
-                <option>1x ao dia</option>
-                <option>2x ao dia</option>
-                <option>3x ao dia</option>
-                <option>1x por semana</option>
-                <option>Se necessário</option>
-              </select>
+                onChange={setFrequency}
+                options={FREQUENCY_OPTIONS.map((f) => ({ value: f, label: f }))}
+              />
             </Field>
           </div>
 
@@ -486,15 +501,12 @@ function PrescriptionModal({
           </div>
 
           <Field label="Status" icon="flag">
-            <select
+            <FormSelect
+              bare
               value={status}
-              onChange={(e) => setStatus(e.target.value as Status)}
-              className="w-full bg-transparent text-sm focus:outline-none"
-            >
-              <option>Ativa</option>
-              <option>Pausada</option>
-              <option>Encerrada</option>
-            </select>
+              onChange={(v) => setStatus(v as Status)}
+              options={STATUS_OPTIONS.map((st) => ({ value: st, label: st }))}
+            />
           </Field>
 
           <label className="block">
@@ -527,71 +539,52 @@ function PrescriptionModal({
             </button>
           </div>
         </form>
-      </div>
-    </div>
+      </DialogContent>
+    </Dialog>
   );
 }
 
 function ConfirmDeleteDialog({
   target,
+  open,
   onCancel,
   onConfirm,
 }: {
-  target: Prescription;
+  target: Prescription | null;
+  open: boolean;
   onCancel: () => void;
   onConfirm: () => void;
 }) {
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => e.key === "Escape" && onCancel();
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [onCancel]);
-
   return (
-    <div
-      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-foreground/40 backdrop-blur-sm"
-      onClick={onCancel}
-      role="dialog"
-      aria-modal="true"
-    >
-      <div
-        className="w-full max-w-md rounded-2xl bg-card border border-border shadow-xl"
-        onClick={(e) => e.stopPropagation()}
-      >
-        <div className="p-6">
-          <div className="flex items-start gap-4">
-            <div className="h-12 w-12 shrink-0 rounded-xl bg-destructive/10 text-destructive flex items-center justify-center">
-              <span className="material-symbols-outlined icon-fill" style={{ fontSize: 26 }}>warning</span>
+    <AlertDialog open={open} onOpenChange={(o) => !o && onCancel()}>
+      <AlertDialogContent>
+        <AlertDialogHeader>
+          <div className="flex items-start gap-3">
+            <div className="h-10 w-10 shrink-0 rounded-full bg-destructive-soft text-destructive flex items-center justify-center">
+              <span className="material-symbols-outlined icon-fill" style={{ fontSize: 22 }}>warning</span>
             </div>
-            <div className="min-w-0">
-              <h3 className="text-lg font-bold text-foreground">Excluir prescrição?</h3>
-              <p className="mt-1 text-sm text-muted-foreground">
+            <div className="flex-1">
+              <AlertDialogTitle>Excluir prescrição?</AlertDialogTitle>
+              <AlertDialogDescription className="mt-1">
                 Esta ação não pode ser desfeita. A prescrição de{" "}
-                <span className="font-semibold text-foreground">{target.drug}</span> para{" "}
-                <span className="font-semibold text-foreground">{target.resident}</span> será removida permanentemente.
-              </p>
+                <span className="font-semibold text-foreground">{target?.drug}</span> para{" "}
+                <span className="font-semibold text-foreground">{target?.resident}</span> será removida permanentemente.
+              </AlertDialogDescription>
             </div>
           </div>
-        </div>
-        <div className="flex flex-col-reverse sm:flex-row sm:items-center sm:justify-end gap-3 px-6 py-4 border-t border-border bg-muted/30 rounded-b-2xl">
-          <button
-            type="button"
-            onClick={onCancel}
-            className="inline-flex items-center justify-center rounded-xl border border-input bg-card px-4 py-2.5 text-sm font-semibold hover:bg-accent transition"
-          >
-            Cancelar
-          </button>
-          <button
-            type="button"
+        </AlertDialogHeader>
+        <AlertDialogFooter>
+          <AlertDialogCancel>Cancelar</AlertDialogCancel>
+          <AlertDialogAction
             onClick={onConfirm}
-            className="inline-flex items-center justify-center gap-2 rounded-xl bg-destructive px-5 py-2.5 text-sm font-semibold text-destructive-foreground hover:bg-destructive/90 transition"
+            className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
           >
-            <span className="material-symbols-outlined" style={{ fontSize: 18 }}>delete</span>
+            <span className="material-symbols-outlined mr-1" style={{ fontSize: 18 }}>delete</span>
             Excluir
-          </button>
-        </div>
-      </div>
-    </div>
+          </AlertDialogAction>
+        </AlertDialogFooter>
+      </AlertDialogContent>
+    </AlertDialog>
   );
 }
 

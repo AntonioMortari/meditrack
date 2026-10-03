@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import { Link } from "@tanstack/react-router";
+import { FormSelect } from "@/components/FormSelect";
 
 export type ResidentStatus = "Em dia" | "Atrasado" | "Programado" | "Pausado";
 
@@ -110,15 +111,16 @@ export function ResidentForm({
           </Field>
 
           <Field label="Gênero" icon="wc">
-            <select
+            <FormSelect
+              bare
               value={values.gender}
-              onChange={(e) => set("gender", e.target.value as ResidentFormValues["gender"])}
-              className="w-full bg-transparent text-sm focus:outline-none"
-            >
-              <option value="Feminino">Feminino</option>
-              <option value="Masculino">Masculino</option>
-              <option value="Outro">Outro</option>
-            </select>
+              onChange={(v) => set("gender", v as ResidentFormValues["gender"])}
+              options={[
+                { value: "Feminino", label: "Feminino" },
+                { value: "Masculino", label: "Masculino" },
+                { value: "Outro", label: "Outro" },
+              ]}
+            />
           </Field>
 
           <Field label="Quarto" icon="bed">
@@ -170,16 +172,17 @@ export function ResidentForm({
           </Field>
 
           <Field label="Status atual" icon="flag">
-            <select
+            <FormSelect
+              bare
               value={values.status}
-              onChange={(e) => set("status", e.target.value as ResidentStatus)}
-              className="w-full bg-transparent text-sm focus:outline-none"
-            >
-              <option value="Em dia">Em dia</option>
-              <option value="Atrasado">Atrasado</option>
-              <option value="Programado">Programado</option>
-              <option value="Pausado">Pausado</option>
-            </select>
+              onChange={(v) => set("status", v as ResidentStatus)}
+              options={[
+                { value: "Em dia", label: "Em dia" },
+                { value: "Atrasado", label: "Atrasado" },
+                { value: "Programado", label: "Programado" },
+                { value: "Pausado", label: "Pausado" },
+              ]}
+            />
           </Field>
         </div>
       </section>

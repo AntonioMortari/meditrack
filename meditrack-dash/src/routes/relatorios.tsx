@@ -2,6 +2,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { AdminShell } from "@/components/AdminShell";
+import { FormSelect } from "@/components/FormSelect";
 import {
   getReportsSummary,
   getResidents,
@@ -31,9 +32,6 @@ const toneMap: Record<Tone, string> = {
   danger: "bg-destructive/10 text-destructive",
   info: "bg-info-soft text-info",
 };
-
-const inputClass =
-  "w-full rounded-xl border border-border bg-background pl-10 pr-3 py-2.5 text-sm text-foreground placeholder:text-muted-foreground/70 focus:outline-none focus:ring-2 focus:ring-primary/40 focus:border-primary transition appearance-none";
 
 function FilterField({ label, icon, children }: { label: string; icon: string; children: React.ReactNode }) {
   return (
@@ -149,27 +147,38 @@ function RelatoriosPage() {
       <section className="rounded-2xl border border-border bg-card p-5">
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
           <FilterField label="Período" icon="calendar_today">
-            <select className={inputClass} value={period} onChange={(e) => setPeriod(e.target.value)}>
-              <option value="7">Últimos 7 dias</option>
-              <option value="30">Últimos 30 dias</option>
-              <option value="month">Este mês</option>
-            </select>
+            <FormSelect
+              className="pl-10"
+              value={period}
+              onChange={setPeriod}
+              options={[
+                { value: "7", label: "Últimos 7 dias" },
+                { value: "30", label: "Últimos 30 dias" },
+                { value: "month", label: "Este mês" },
+              ]}
+            />
           </FilterField>
           <FilterField label="Residente" icon="person">
-            <select className={inputClass} value={residentId} onChange={(e) => setResidentId(e.target.value)}>
-              <option value="all">Todos os residentes</option>
-              {residentOptions.map((r) => (
-                <option key={r.id} value={r.id}>{r.name}</option>
-              ))}
-            </select>
+            <FormSelect
+              className="pl-10"
+              value={residentId}
+              onChange={setResidentId}
+              options={[
+                { value: "all", label: "Todos os residentes" },
+                ...residentOptions.map((r) => ({ value: r.id, label: r.name })),
+              ]}
+            />
           </FilterField>
           <FilterField label="Medicamento" icon="pill">
-            <select className={inputClass} value={drug} onChange={(e) => setDrug(e.target.value)}>
-              <option value="all">Todos os medicamentos</option>
-              {drugOptions.map((d) => (
-                <option key={d} value={d}>{d}</option>
-              ))}
-            </select>
+            <FormSelect
+              className="pl-10"
+              value={drug}
+              onChange={setDrug}
+              options={[
+                { value: "all", label: "Todos os medicamentos" },
+                ...drugOptions.map((d) => ({ value: d, label: d })),
+              ]}
+            />
           </FilterField>
         </div>
 

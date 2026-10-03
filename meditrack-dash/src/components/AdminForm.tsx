@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import { Link } from "@tanstack/react-router";
+import { FormSelect } from "@/components/FormSelect";
 
 export type AdminFormValues = {
   name: string;
@@ -95,14 +96,15 @@ export function AdminForm({
           </Field>
 
           <Field label="Nível de acesso" icon="admin_panel_settings">
-            <select
+            <FormSelect
+              bare
               value={values.role}
-              onChange={(e) => set("role", e.target.value as AdminFormValues["role"])}
-              className="w-full bg-transparent text-sm focus:outline-none"
-            >
-              <option value="Admin">Admin</option>
-              <option value="Super Admin">Super Admin</option>
-            </select>
+              onChange={(v) => set("role", v as AdminFormValues["role"])}
+              options={[
+                { value: "Admin", label: "Admin" },
+                { value: "Super Admin", label: "Super Admin" },
+              ]}
+            />
           </Field>
         </div>
       </section>
