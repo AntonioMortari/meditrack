@@ -156,24 +156,6 @@ function LoginPage() {
                   "Entrar"
                 )}
               </button>
-
-              {/* Divider */}
-              <div className="relative py-1">
-                <div className="absolute inset-0 flex items-center">
-                  <div className="w-full border-t border-border" />
-                </div>
-                <div className="relative flex justify-center">
-                  <span className="bg-card px-3 text-xs text-muted-foreground">ou</span>
-                </div>
-              </div>
-
-              {/* Signup link */}
-              <p className="text-center text-sm text-muted-foreground">
-                Ainda não tem conta?{" "}
-                <a href="#" className="font-semibold text-primary hover:underline">
-                  Cadastre-se grátis
-                </a>
-              </p>
             </form>
           </div>
 
