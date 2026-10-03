@@ -2,6 +2,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { AdminShell } from "@/components/AdminShell";
+import { FormSelect } from "@/components/FormSelect";
 import { getPrescriptions, createPrescription, updatePrescription, deletePrescription, getResidents } from "@/lib/api";
 import { exportTablePdf } from "@/lib/pdf";
 import { requireAuth } from "@/lib/auth";
@@ -19,6 +20,8 @@ export const Route = createFileRoute("/medicamentos")({
 });
 
 type Status = "Ativa" | "Pausada" | "Encerrada";
+const STATUS_OPTIONS: Status[] = ["Ativa", "Pausada", "Encerrada"];
+const FREQUENCY_OPTIONS = ["1x ao dia", "2x ao dia", "3x ao dia", "1x por semana", "Se necessário"];
 type DrugIcon = "pill" | "medication" | "vaccines";
 
 type Prescription = {
@@ -391,16 +394,13 @@ function PrescriptionModal({
 
         <form className="p-6 space-y-5" onSubmit={submit}>
           <Field label="Residente" icon="person">
-            <select
+            <FormSelect
+              bare
               value={residentId}
-              onChange={(e) => setResidentId(e.target.value)}
-              className="w-full bg-transparent text-sm focus:outline-none"
-            >
-              <option value="">Selecione um residente…</option>
-              {residents.map(r => (
-                <option key={r.id} value={r.id}>{r.name}</option>
-              ))}
-            </select>
+              onChange={setResidentId}
+              options={residents.map((r) => ({ value: r.id, label: r.name }))}
+              placeholder="Selecione um residente…"
+            />
           </Field>
 
 
@@ -424,17 +424,12 @@ function PrescriptionModal({
             </Field>
 
             <Field label="Frequência" icon="schedule">
-              <select
+              <FormSelect
+                bare
                 value={frequency}
-                onChange={(e) => setFrequency(e.target.value)}
-                className="w-full bg-transparent text-sm focus:outline-none"
-              >
-                <option>1x ao dia</option>
-                <option>2x ao dia</option>
-                <option>3x ao dia</option>
-                <option>1x por semana</option>
-                <option>Se necessário</option>
-              </select>
+                onChange={setFrequency}
+                options={FREQUENCY_OPTIONS.map((f) => ({ value: f, label: f }))}
+              />
             </Field>
           </div>
 
@@ -486,15 +481,12 @@ function PrescriptionModal({
           </div>
 
           <Field label="Status" icon="flag">
-            <select
+            <FormSelect
+              bare
               value={status}
-              onChange={(e) => setStatus(e.target.value as Status)}
-              className="w-full bg-transparent text-sm focus:outline-none"
-            >
-              <option>Ativa</option>
-              <option>Pausada</option>
-              <option>Encerrada</option>
-            </select>
+              onChange={(v) => setStatus(v as Status)}
+              options={STATUS_OPTIONS.map((st) => ({ value: st, label: st }))}
+            />
           </Field>
 
           <label className="block">
