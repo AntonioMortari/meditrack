@@ -33,8 +33,7 @@ A primeira execução baixa as imagens e compila a API (alguns minutos). Quando 
 |-------|----------|
 | Painel (front-end) | http://localhost:8080 |
 | API | http://localhost:3000 (teste: `/health`) |
-| PostgreSQL | `localhost:5433` — usuário `meditrack`, senha `meditrackpassword`, banco `meditrack_db` |
-| Redis | `localhost:6379` |
+| PostgreSQL / Redis | rodam só dentro da rede do Docker (não ocupam portas da sua máquina). Acesse com `docker compose exec db psql -U meditrack -d meditrack_db` e `docker compose exec redis redis-cli`. Para abri-los também no host (cliente gráfico, etc.), veja *Problemas comuns* |
 
 Login: `superadmin@meditrack.com` / `admin123` (ou `admin@meditrack.com` / `admin123`).
 
@@ -61,7 +60,15 @@ docker compose exec api node scripts/demo.js
 
 ### Problemas comuns
 
-- **Porta ocupada** (`bind: address already in use`): mude a porta do host, por exemplo `WEB_PORT=8081 API_PORT=3001 DB_PORT=5434 REDIS_PORT=6380 docker compose up --build`.
+- **Porta ocupada** (`port is already allocated` / `address already in use`): só o painel (`8080`) e a API (`3000`) usam portas da sua máquina. Para trocá-las, crie um arquivo **`.env`** na pasta do projeto (ao lado do `docker-compose.yml`) — o Docker Compose lê esse arquivo automaticamente, em qualquer sistema:
+
+  ```bash
+  cp .env.example .env          # Windows (PowerShell): Copy-Item .env.example .env
+  ```
+
+  Edite o `.env` (por exemplo `WEB_PORT=8081` e `API_PORT=3001`) e rode `docker compose up --build` de novo. O painel passa a abrir em `http://localhost:<WEB_PORT>`.
+- **Acessar PostgreSQL/Redis pelo host:** `docker compose -f docker-compose.yml -f docker-compose.ports.yml up --build` (portas `DB_PORT=5433` e `REDIS_PORT=6379`, também ajustáveis no `.env`).
+- **Contêineres antigos ocupando portas:** `docker ps` mostra quem usa a porta; `docker compose down` na pasta de onde foram criados libera.
 - **Windows (PowerShell):** use `curl.exe` (e não `curl`) se for chamar a API pela linha de comando; os comandos `docker compose ...` acima funcionam como estão.
 
 ## Como rodar localmente (desenvolvimento, sem Docker para a API)
