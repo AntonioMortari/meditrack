@@ -22,6 +22,7 @@ export const Route = createFileRoute("/equipe/")({
       { name: "description", content: "Profissionais de saúde da instituição." },
     ],
   }),
+  component: EquipePage,
 });
 
 type Professional = {
