@@ -45,6 +45,7 @@ services:
       JWT_SECRET: "dev_only_change_me_2b7c1f9a4e8d6031a5c2f7e90b4d8a16"
       REDIS_URL: "redis://redis:6379"
       PORT: "3000"
+      SEED_ON_START: "true"
       CORS_ORIGIN: ""
     ports:
       - "3000:3000"
