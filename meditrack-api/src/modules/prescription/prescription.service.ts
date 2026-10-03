@@ -10,7 +10,6 @@ export class PrescriptionService {
     private cache: CacheService,
   ) {}
 
-  // Also feeds resident stats (meds count, times) and the reports (drug filter, dose events).
   private async invalidate(id?: string) {
     await this.cache.del(
       CacheKeys.prescriptionsList,

@@ -1,4 +1,3 @@
-/** Requires running Postgres + Redis, see redis.e2e-spec.ts. */
 import { Test } from '@nestjs/testing';
 import { INestApplication } from '@nestjs/common';
 import request from 'supertest';

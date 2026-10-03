@@ -2,10 +2,6 @@ import { Injectable, Logger, OnModuleDestroy, OnModuleInit } from '@nestjs/commo
 import { ConfigService } from '@nestjs/config';
 import Redis from 'ioredis';
 
-/**
- * Owns the ioredis connection. When REDIS_URL is not set the client is null
- * and every consumer must behave as if Redis were unavailable (cache miss).
- */
 @Injectable()
 export class RedisService implements OnModuleInit, OnModuleDestroy {
   private readonly logger = new Logger(RedisService.name);
@@ -21,8 +17,7 @@ export class RedisService implements OnModuleInit, OnModuleDestroy {
     }
 
     this.client = new Redis(url, {
-      // Fail fast instead of queueing commands while Redis is down:
-      // callers treat the error as a cache miss.
+      // Fail fast while Redis is down; callers treat it as a cache miss.
       enableOfflineQueue: false,
       maxRetriesPerRequest: 1,
       retryStrategy: (times) => Math.min(times * 200, 5000),
@@ -36,7 +31,7 @@ export class RedisService implements OnModuleInit, OnModuleDestroy {
     });
   }
 
-  /** Waits briefly for the connection so the first requests don't all miss. Never blocks boot if Redis is down. */
+  /** Waits briefly for the connection; never blocks boot if Redis is down. */
   async onModuleInit() {
     const client = this.client;
     if (!client || client.status === 'ready') return;

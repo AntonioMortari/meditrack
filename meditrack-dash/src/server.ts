@@ -33,8 +33,7 @@ async function proxyApiRequest(request: Request, apiBase: string): Promise<Respo
   const targetPath = url.pathname.replace(/^\/api/, "") || "/";
   const target = `${apiBase.replace(/\/$/, "")}${targetPath}${url.search}`;
   const isBodyless = request.method === "GET" || request.method === "HEAD";
-  // The API rate-limits by client IP: pass the real one (set by Cloudflare, not client-controlled),
-  // replacing any X-Forwarded-For the browser may have sent.
+  // The API rate-limits by client IP: forward Cloudflare's, replacing any browser-sent X-Forwarded-For.
   const headers = new Headers(request.headers);
   const clientIp = request.headers.get("cf-connecting-ip");
   if (clientIp) headers.set("x-forwarded-for", clientIp);

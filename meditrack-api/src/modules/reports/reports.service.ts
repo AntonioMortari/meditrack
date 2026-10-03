@@ -35,10 +35,7 @@ export class ReportsService {
     return 7;
   }
 
-  /**
-   * Cached per (period, resident, drug). `residentId`/`drug` come from the query
-   * string, so oversized values bypass the cache to keep key cardinality bounded.
-   */
+  // Oversized user-supplied filters bypass the cache to keep key cardinality bounded.
   async summary(filters: SummaryFilters) {
     const period = ['30', 'month'].includes(filters.period ?? '') ? filters.period! : '7';
     const residentId = filters.residentId || 'all';

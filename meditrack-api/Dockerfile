@@ -25,12 +25,10 @@ COPY --from=builder /app/dist ./dist
 COPY --from=builder /app/package.json ./package.json
 COPY --from=builder /app/prisma ./prisma
 COPY --from=builder /app/prisma.config.ts ./prisma.config.ts
-# Needed to run the seed (ts-node) and the demo walkthrough inside the container
 COPY --from=builder /app/tsconfig.json ./tsconfig.json
 COPY --from=builder /app/scripts ./scripts
 
 EXPOSE 3000
 
-# Apply pending migrations, optionally seed demo data (only when the database is empty),
-# then start the compiled server (entry is dist/main.js).
+# Apply migrations, seed only if the database is empty, then start the compiled server.
 CMD ["sh", "-c", "npx prisma migrate deploy && if [ \"$SEED_ON_START\" = \"true\" ]; then SEED_ONLY_IF_EMPTY=true npm run seed; fi && node dist/main"]

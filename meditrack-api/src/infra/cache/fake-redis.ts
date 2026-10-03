@@ -1,8 +1,5 @@
 import { CacheService } from './cache.service';
 
-/**
- * Minimal in-memory stand-in for ioredis, used only by unit tests.
- */
 export class FakeRedis {
   store = new Map<string, string>();
   ttls = new Map<string, number>();

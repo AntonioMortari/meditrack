@@ -6,10 +6,6 @@ const PENDING_KEY = 'meditrack:v1:lastaccess';
 const FLUSHING_KEY = 'meditrack:v1:lastaccess:flushing';
 const FLUSH_INTERVAL_MS = 60_000;
 
-/**
- * Records `User.lastAccess` in a Redis hash on every authenticated request
- * and flushes it to Postgres in a single batch, instead of one write per request.
- */
 @Injectable()
 export class LastAccessService implements OnModuleInit, OnModuleDestroy {
   private readonly logger = new Logger(LastAccessService.name);
@@ -39,8 +35,7 @@ export class LastAccessService implements OnModuleInit, OnModuleDestroy {
     const client = this.redis.client;
     if (!client) return 0;
     try {
-      // RENAMENX keeps a leftover batch from a crashed flush instead of overwriting it,
-      // and makes concurrent instances pick distinct batches.
+      // RENAMENX: never overwrite a leftover batch from a crashed flush.
       await client.renamenx(PENDING_KEY, FLUSHING_KEY).catch(() => 0);
       const entries = Object.entries(await client.hgetall(FLUSHING_KEY));
       if (!entries.length) return 0;

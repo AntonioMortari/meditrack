@@ -6,8 +6,6 @@ services:
       POSTGRES_USER: meditrack
       POSTGRES_PASSWORD: meditrackpassword
       POSTGRES_DB: meditrack_db
-    ports:
-      - "${DB_PORT:-5433}:5432"
     volumes:
       - pgdata:/var/lib/postgresql/data
     healthcheck:
@@ -19,10 +17,7 @@ services:
   redis:
     image: redis:7-alpine
     restart: always
-    # AOF keeps data across local restarts; maxmemory + allkeys-lru keeps the cache bounded.
     command: ["redis-server", "--appendonly", "yes", "--maxmemory", "128mb", "--maxmemory-policy", "allkeys-lru"]
-    ports:
-      - "${REDIS_PORT:-6379}:6379"
     volumes:
       - redisdata:/data
     healthcheck:
@@ -45,7 +40,6 @@ services:
       REDIS_URL: "redis://redis:6379"
       PORT: "3000"
       CORS_ORIGIN: "http://localhost:8080"
-      # Loads demo data (residents, prescriptions, 30 days of doses) when the database is empty
       SEED_ON_START: "true"
     ports:
       - "${API_PORT:-3000}:3000"

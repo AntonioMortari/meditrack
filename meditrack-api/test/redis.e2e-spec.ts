@@ -1,7 +1,4 @@
-/**
- * Requires running Postgres (DATABASE_URL, migrated) and Redis (REDIS_URL):
- *   docker compose up -d && npm run test:e2e
- */
+// Requires Postgres (migrated) and Redis: (from meditrack-api/) docker compose up -d db redis && npm run test:e2e
 import { Test } from '@nestjs/testing';
 import { INestApplication } from '@nestjs/common';
 import request from 'supertest';

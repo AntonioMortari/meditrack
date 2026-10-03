@@ -4,7 +4,7 @@ import { ThrottlerStorageService } from '@nestjs/throttler';
 import { ThrottlerStorageRecord } from '@nestjs/throttler/dist/throttler-storage-record.interface';
 import { RedisService } from '../redis/redis.service';
 
-// Atomic fixed-window counter with optional block, all TTLs in milliseconds.
+// Atomic fixed-window counter with optional block (TTLs in ms).
 const SCRIPT = `
 local blockTtl = redis.call('PTTL', KEYS[2])
 if blockTtl > 0 then
@@ -22,11 +22,7 @@ end
 return {hits, ttl, 0, 0}
 `;
 
-/**
- * Shares rate-limit counters between API instances. If Redis is missing or
- * failing it falls back to the in-memory storage (per instance) instead of
- * rejecting traffic.
- */
+/** Falls back to in-memory counting when Redis is missing or failing. */
 @Injectable()
 export class RedisThrottlerStorage implements ThrottlerStorage {
   private readonly logger = new Logger(RedisThrottlerStorage.name);

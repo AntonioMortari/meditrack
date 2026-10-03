@@ -40,8 +40,7 @@ function pick<T>(arr: T[], i: number): T {
 }
 
 async function main() {
-  // SEED_ONLY_IF_EMPTY=true (used by the container start-up) keeps data that already
-  // exists, so restarting the stack never wipes what was created in the meantime.
+  // Container start-up must not wipe existing data.
   if (process.env.SEED_ONLY_IF_EMPTY === 'true' && (await prisma.resident.count()) > 0) {
     console.log('Database already has data, skipping seed.');
     return;

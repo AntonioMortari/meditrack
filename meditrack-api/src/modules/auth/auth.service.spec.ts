@@ -39,7 +39,6 @@ describe('AuthService', () => {
       .catch((e) => e);
     expect(err.getStatus()).toBe(429);
 
-    // other IP is unaffected, and success clears its counter
     await expect(
       service.login({ email: 'a@b.com', password: 'secret1' }, '2.2.2.2'),
     ).resolves.toHaveProperty('access_token');
