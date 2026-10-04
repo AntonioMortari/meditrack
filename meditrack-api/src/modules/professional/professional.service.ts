@@ -31,7 +31,6 @@ export class ProfessionalService {
   }
 
   async create(data: any) {
-    // Basic initials calculation if not provided
     if (!data.initials && data.name) {
       data.initials = data.name
         .trim()

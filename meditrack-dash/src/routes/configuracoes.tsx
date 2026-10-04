@@ -49,7 +49,6 @@ function ConfiguracoesPage() {
   return (
     <AdminShell title="Configurações" subtitle="Personalize o MediTrack para sua instituição">
       <div className="grid grid-cols-1 lg:grid-cols-[260px_1fr] gap-6 items-start">
-        {/* Side nav */}
         <aside className="rounded-2xl border border-border bg-card p-3 lg:sticky lg:top-6">
           <nav className="space-y-1">
             {sections.map((s) => {
@@ -77,7 +76,6 @@ function ConfiguracoesPage() {
           </nav>
         </aside>
 
-        {/* Content */}
         <div className="space-y-6">
           {active === "instituicao" && <InstituicaoSection />}
           {active === "conta" && <Placeholder icon="person" title="Conta e perfil" />}
@@ -90,7 +88,6 @@ function ConfiguracoesPage() {
 function InstituicaoSection() {
   return (
     <>
-      {/* Dados da instituição */}
       <section className="rounded-2xl border border-border bg-card overflow-hidden">
         <header className="px-6 py-5 border-b border-border flex items-center gap-3">
           <div className="h-10 w-10 rounded-xl bg-primary-soft text-primary flex items-center justify-center">
@@ -104,7 +101,6 @@ function InstituicaoSection() {
           </div>
         </header>
         <div className="p-6 space-y-6">
-          {/* Logo */}
           <div className="flex items-center gap-5">
             <div className="h-20 w-20 rounded-2xl border-2 border-dashed border-border bg-muted/40 flex items-center justify-center text-muted-foreground">
               <span className="material-symbols-outlined" style={{ fontSize: 28 }}>
@@ -138,7 +134,6 @@ function InstituicaoSection() {
         </div>
       </section>
 
-      {/* Endereço */}
       <section className="rounded-2xl border border-border bg-card overflow-hidden">
         <header className="px-6 py-5 border-b border-border flex items-center gap-3">
           <div className="h-10 w-10 rounded-xl bg-info-soft text-info flex items-center justify-center">
@@ -183,7 +178,6 @@ function InstituicaoSection() {
         </div>
       </section>
 
-      {/* Actions */}
       <div className="flex items-center justify-end gap-3">
         <button className="rounded-xl border border-border bg-background px-4 py-2.5 text-sm font-semibold text-foreground hover:bg-muted transition">
           Cancelar

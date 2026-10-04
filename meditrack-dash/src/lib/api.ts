@@ -79,7 +79,6 @@ export async function deleteAdmin(id: string) {
   return res.json();
 }
 
-// Residents
 export async function getResidents() {
   const res = await fetch(`${BASE_URL}/residents`, {
     headers: { ...getAuthHeader() },
@@ -125,7 +124,6 @@ export async function deleteResident(id: string) {
   return res.json();
 }
 
-// Prescriptions
 export async function getPrescriptions() {
   const res = await fetch(`${BASE_URL}/prescriptions`, {
     headers: { ...getAuthHeader() },
@@ -163,7 +161,6 @@ export async function deletePrescription(id: string) {
   return res.json();
 }
 
-// Professionals
 export async function getProfessionals() {
   const res = await fetch(`${BASE_URL}/professionals`, {
     headers: { ...getAuthHeader() },
@@ -209,7 +206,6 @@ export async function deleteProfessional(id: string) {
   return res.json();
 }
 
-// Reports
 export type ReportsSummary = {
   kpis: {
     adherenceRate: number;

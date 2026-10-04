@@ -117,7 +117,6 @@ async function main() {
     residents.push({ ...created, adherenceTarget: r.adherenceTarget });
   }
 
-  // Professionals
   const professionalsData = [
     { name: 'Carla Nunes', role: 'Enfermeira', registry: 'COREN-SP 123456', email: 'carla.nunes@meditrack.com', phone: '(11) 98888-1111' },
     { name: 'Júlia Santos', role: 'Enfermeira', registry: 'COREN-SP 234567', email: 'julia.santos@meditrack.com', phone: '(11) 98888-2222' },
@@ -139,7 +138,6 @@ async function main() {
     });
   }
 
-  // Prescriptions per resident
   const drugCatalog = [
     { drug: 'Losartana', dose: '50mg', frequency: '2x ao dia', times: ['08:00', '20:00'], drugIcon: 'pill' },
     { drug: 'Metformina', dose: '850mg', frequency: '2x ao dia', times: ['08:00', '19:00'], drugIcon: 'medication' },
@@ -153,7 +151,7 @@ async function main() {
   const prescriptions: { id: string; residentId: string; times: string[]; adherenceTarget: number }[] = [];
   for (let i = 0; i < residents.length; i++) {
     const resident = residents[i];
-    const count = 1 + (i % 3); // 1..3 prescriptions
+    const count = 1 + (i % 3);
     for (let j = 0; j < count; j++) {
       const d = pick(drugCatalog, i + j);
       const created = await prisma.prescription.create({
@@ -177,7 +175,6 @@ async function main() {
     }
   }
 
-  // Dose events for the last 30 days
   const now = new Date();
   const today = startOfDay(now);
   let eventCount = 0;
@@ -223,7 +220,6 @@ async function main() {
     }
   }
 
-  // Bulk insert
   for (let i = 0; i < doseRows.length; i += 500) {
     await prisma.doseEvent.createMany({ data: doseRows.slice(i, i + 500) });
   }

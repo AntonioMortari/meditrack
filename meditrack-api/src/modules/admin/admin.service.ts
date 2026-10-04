@@ -61,7 +61,6 @@ export class AdminService {
   }
 
   async update(id: string, updateAdminDto: UpdateAdminDto) {
-    // Basic implementation
     const { name, initials, avatarCls, role, email } = updateAdminDto;
     const user = await this.usersRepository.findById(id);
     if (!user) throw new NotFoundException('Admin not found');

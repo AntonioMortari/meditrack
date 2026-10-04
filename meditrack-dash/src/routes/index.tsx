@@ -44,7 +44,6 @@ function LoginPage() {
 
   return (
     <div className="flex min-h-screen flex-col bg-background">
-      {/* Header */}
       <header className="flex items-center justify-center px-6 py-6 border-b border-border/60">
         <div className="flex items-center gap-2">
           <span className="material-symbols-outlined icon-fill text-primary" style={{ fontSize: 28 }}>pill</span>
@@ -52,11 +51,9 @@ function LoginPage() {
         </div>
       </header>
 
-      {/* Centered card */}
       <main className="flex flex-1 items-center justify-center px-4 py-10">
         <div className="w-full max-w-md">
           <div className="rounded-2xl bg-card border border-border shadow-sm px-8 py-10">
-            {/* Person icon */}
             <div className="flex justify-center">
               <div className="flex h-16 w-16 items-center justify-center rounded-full bg-primary-soft">
                 <span className="material-symbols-outlined icon-fill text-primary" style={{ fontSize: 36 }}>person</span>
@@ -71,7 +68,6 @@ function LoginPage() {
             </p>
 
             <form onSubmit={submit} className="mt-8 space-y-5" noValidate>
-              {/* Email */}
               <div>
                 <label htmlFor="email" className="block text-sm font-semibold text-foreground mb-1.5">
                   E-mail
@@ -100,7 +96,6 @@ function LoginPage() {
                 )}
               </div>
 
-              {/* Password */}
               <div>
                 <div className="mb-1.5 flex items-center justify-between">
                   <label htmlFor="password" className="block text-sm font-semibold text-foreground">
@@ -144,7 +139,6 @@ function LoginPage() {
                 )}
               </div>
 
-              {/* Submit */}
               <button
                 type="submit"
                 disabled={loading}
@@ -165,7 +159,6 @@ function LoginPage() {
         </div>
       </main>
 
-      {/* Footer */}
       <footer className="border-t border-border/60 bg-card/30">
         <div className="mx-auto flex max-w-5xl flex-col items-center gap-4 px-6 py-8">
           <div className="flex items-center gap-2">
@@ -178,7 +171,7 @@ function LoginPage() {
             <a href="#" className="text-muted-foreground hover:text-foreground">Suporte</a>
           </nav>
           <p className="text-xs text-muted-foreground">
-            © 2024 MediTrack. Todos os direitos reservados.
+            © {new Date().getFullYear()} MediTrack. Todos os direitos reservados.
           </p>
         </div>
       </footer>
