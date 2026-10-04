@@ -143,7 +143,6 @@ function RelatoriosPage() {
 
   return (
     <AdminShell title="Relatórios de Adesão" subtitle="Análise de aderência aos tratamentos prescritos">
-      {/* Filtros */}
       <section className="rounded-2xl border border-border bg-card p-5">
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
           <FilterField label="Período" icon="calendar_today">
@@ -215,7 +214,6 @@ function RelatoriosPage() {
         </div>
       ) : (
         <>
-          {/* KPIs */}
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
             <KpiCard
               label="Taxa de adesão"
@@ -253,7 +251,6 @@ function RelatoriosPage() {
             />
           </div>
 
-          {/* Gráfico Adesão Diária */}
           <section className="rounded-2xl border border-border bg-card overflow-hidden">
             <header className="px-6 py-5 border-b border-border">
               <h2 className="text-base font-bold text-foreground">Adesão Diária ({periodLabel})</h2>
@@ -291,7 +288,6 @@ function RelatoriosPage() {
             </div>
           </section>
 
-          {/* Tabela Adesão por Residente */}
           <section className="rounded-2xl border border-border bg-card overflow-hidden">
             <header className="px-6 py-5 border-b border-border flex flex-wrap items-center justify-between gap-3">
               <div>

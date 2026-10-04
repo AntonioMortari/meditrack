@@ -43,7 +43,7 @@ function NewAdminPage() {
       const { createAdmin } = await import("@/lib/api");
       await createAdmin({
         email: values.email,
-        password: "changeme123", // A default password
+        password: "changeme123",
         role: values.role === "Super Admin" ? "SUPER_ADMIN" : "ADMIN",
         name: values.name,
         initials: initials,

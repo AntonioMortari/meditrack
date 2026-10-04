@@ -101,7 +101,6 @@ export class ReportsService {
     const prevRate = rate(prevConfirmed, prevEvents.length);
     const currentRate = rate(confirmed, programmed);
 
-    // Daily adhesion
     const dailyMap = new Map<string, { confirmed: number; total: number; date: Date }>();
     for (let i = 0; i < days; i++) {
       const d = startOfDay(new Date(periodStart.getTime() + i * 86400000));
@@ -121,7 +120,6 @@ export class ReportsService {
       value: rate(b.confirmed, b.total),
     }));
 
-    // Per resident breakdown
     const byResident = new Map<
       string,
       {
@@ -218,7 +216,6 @@ export class ReportsService {
       todayEvents.filter((e) => e.status === 'late' || e.status === 'skipped').map((e) => e.residentId),
     );
 
-    // Month adherence
     const monthEvents = await this.prisma.doseEvent.findMany({
       where: { scheduledFor: { gte: monthStart, lt: todayEnd }, status: { not: 'pending' } },
     });

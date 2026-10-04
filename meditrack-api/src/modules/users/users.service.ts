@@ -14,7 +14,6 @@ export class UsersService {
     const profile = await this.cache.getOrSet(CacheKeys.usersMe(userId), CacheTtl.user, async () => {
       const user = await this.usersRepository.findById(userId);
       if (!user) return null;
-      // Remove password before returning
       const { password, ...result } = user;
       return result;
     });
