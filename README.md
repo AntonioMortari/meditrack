@@ -9,7 +9,7 @@ O repositório contém **dois projetos** que juntos formam a aplicação:
 | Pasta | Papel | Stack |
 |-------|-------|-------|
 | [`meditrack-api`](./meditrack-api) | Backend / API REST | NestJS 11, Prisma 7, PostgreSQL, JWT + bcrypt |
-| [`meditrack-dash`](./meditrack-dash) | Frontend / Dashboard | React 19, TanStack Start/Router, Tailwind + shadcn/ui, Cloudflare Workers |
+| [`meditrack-dash`](./meditrack-dash) | Frontend / Dashboard | React 19, TanStack Start/Router, Tailwind + shadcn/ui, servidor Node (Docker) ou Cloudflare Workers |
 
 ## Passo a passo para executar
 
@@ -100,7 +100,7 @@ Reiniciar a stack não apaga o que foi cadastrado: os dados de exemplo só são 
 O front-end chama a API por um caminho **same-origin** `/api`:
 
 - **Desenvolvimento:** o `vite.config.ts` faz proxy de `/api → http://localhost:3000` (removendo o prefixo `/api`).
-- **Produção:** o Cloudflare Worker (`src/server.ts`) faz o mesmo proxy de `/api → API_URL` (definido em `wrangler.jsonc`).
+- **Produção:** o servidor do painel (`src/server.ts`) faz o mesmo proxy de `/api → API_URL`: no Docker/Coolify, `API_URL` é variável de ambiente; no Cloudflare, vem de `wrangler.jsonc`.
 
 Assim não há necessidade de CORS. Alternativamente, defina `VITE_API_URL` apontando direto para o domínio da API (nesse caso configure `CORS_ORIGIN` no backend).
 
@@ -136,9 +136,20 @@ npm run dev                   # dashboard em http://localhost:8080 (proxy /api -
 
 ## Deploy (resumo)
 
-- **API:** buildar a imagem do `Dockerfile` e prover as variáveis `DATABASE_URL`, `JWT_SECRET` (obrigatória), `CORS_ORIGIN` (e `TRUST_PROXY=1` atrás de um proxy, como no Render). O container roda `prisma migrate deploy` antes de iniciar.
-- **Dashboard:** alvo único de deploy = **Cloudflare Workers** (`npm run build` + `wrangler deploy`). Defina `API_URL` em `wrangler.jsonc` (hoje é o placeholder `https://api.seu-dominio.com`) com a URL pública da API. O `Dockerfile` do dashboard é só para a demo local do `docker compose` (roda `vite dev`).
-- **Render (API):** `render.yaml` define `healthCheckPath: /health` e `TRUST_PROXY=1`. `DATABASE_URL`, `JWT_SECRET` e `CORS_ORIGIN` são preenchidos no painel (`sync: false`); em banco gerenciado use `?sslmode=require` na `DATABASE_URL`.
+Alvo principal: **Coolify** (ou qualquer host que rode Docker). São duas aplicações Docker mais um PostgreSQL.
+
+- **PostgreSQL:** crie o banco no Coolify e copie a connection string interna.
+- **API** (`meditrack-api/Dockerfile`, base directory `/meditrack-api`, porta 3000, healthcheck `/health`):
+  - `DATABASE_URL` (obrigatória; em banco gerenciado use `?sslmode=require`)
+  - `JWT_SECRET` (obrigatória; gere um valor longo e aleatório)
+  - `CORS_ORIGIN` (URL pública do painel; pode ficar vazio se o painel usar o proxy `/api`)
+  - `TRUST_PROXY=1` (um proxy reverso na frente, o Traefik do Coolify)
+  - `SEED_ON_START` **não** definir em produção: o seed cria `superadmin@meditrack.com / admin123`. Para o primeiro acesso, rode o seed uma vez e troque a senha logo em seguida.
+  - O container roda `prisma migrate deploy` antes de iniciar.
+- **Dashboard** (`meditrack-dash/Dockerfile`, base directory `/meditrack-dash`, porta 8080):
+  - `API_URL` (runtime): URL da API alcançável pelo container do painel, por exemplo a interna `http://<nome-do-servico-da-api>:3000`. O painel encaminha `/api/*` para ela, então o navegador só fala com o domínio do painel (sem CORS).
+  - Build arg `VITE_API_URL` fica no padrão `/api`; só mude se for chamar a API direto de outro domínio.
+- **Alternativa:** o painel também publica em **Cloudflare Workers** (`npm run build` + `wrangler deploy`, com `API_URL` em `wrangler.jsonc`). O Dockerfile usa `DEPLOY_TARGET=node` para gerar o servidor Node (`server-node.mjs`) em vez do Worker.
 
 ## Qualidade (CI)
 

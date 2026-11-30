@@ -29,11 +29,13 @@ COPY --from=builder /app/package.json ./package.json
 COPY --from=builder /app/prisma ./prisma
 COPY --from=builder /app/prisma.config.ts ./prisma.config.ts
 COPY --from=builder /app/tsconfig.json ./tsconfig.json
-COPY --from=builder /app/scripts ./scripts
 # The seed (ts-node) imports the shared time helpers from source.
 COPY --from=builder /app/src/shared/time.ts ./src/shared/time.ts
 
 EXPOSE 3000
+
+HEALTHCHECK --interval=15s --timeout=3s --start-period=40s --retries=5 \
+  CMD wget -qO- http://127.0.0.1:${PORT:-3000}/health >/dev/null || exit 1
 
 # Apply migrations, seed only if the database is empty, then start the compiled server.
 CMD ["sh", "-c", "npx prisma migrate deploy && if [ \"$SEED_ON_START\" = \"true\" ]; then SEED_ONLY_IF_EMPTY=true npm run seed; fi && node dist/main"]
