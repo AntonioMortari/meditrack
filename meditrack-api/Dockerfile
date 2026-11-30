@@ -15,6 +15,9 @@ RUN npm run build
 FROM node:20-alpine AS runner
 WORKDIR /app
 ENV NODE_ENV=production
+# Institution time zone for any code that uses the process's local time (reports, logs).
+RUN apk add --no-cache tzdata
+ENV TZ=America/Sao_Paulo
 
 # Reuse the builder's node_modules so the Prisma CLI, dotenv and the generated
 # client (node_modules/.prisma) are all present at runtime. `migrate deploy`
@@ -27,6 +30,8 @@ COPY --from=builder /app/prisma ./prisma
 COPY --from=builder /app/prisma.config.ts ./prisma.config.ts
 COPY --from=builder /app/tsconfig.json ./tsconfig.json
 COPY --from=builder /app/scripts ./scripts
+# The seed (ts-node) imports the shared time helpers from source.
+COPY --from=builder /app/src/shared/time.ts ./src/shared/time.ts
 
 EXPOSE 3000
 

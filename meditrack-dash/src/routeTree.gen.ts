@@ -8,424 +8,483 @@
 // You should NOT make any changes in this file as it will be overwritten.
 // Additionally, you should also exclude this file from your linter and/or formatter to prevent it from being checked or modified.
 
-import { Route as rootRouteImport } from './routes/__root'
-import { Route as ResidentesRouteImport } from './routes/residentes'
-import { Route as RelatoriosRouteImport } from './routes/relatorios'
-import { Route as MedicamentosRouteImport } from './routes/medicamentos'
-import { Route as EquipeRouteImport } from './routes/equipe'
-import { Route as DashboardRouteImport } from './routes/dashboard'
-import { Route as ConfiguracoesRouteImport } from './routes/configuracoes'
-import { Route as AdminsRouteImport } from './routes/admins'
-import { Route as IndexRouteImport } from './routes/index'
-import { Route as ResidentesIndexRouteImport } from './routes/residentes.index'
-import { Route as EquipeIndexRouteImport } from './routes/equipe.index'
-import { Route as AdminsIndexRouteImport } from './routes/admins.index'
-import { Route as ResidentesNewRouteImport } from './routes/residentes.new'
-import { Route as EquipeNewRouteImport } from './routes/equipe.new'
-import { Route as AdminsNewRouteImport } from './routes/admins.new'
-import { Route as ResidentesIdEditRouteImport } from './routes/residentes.$id.edit'
-import { Route as EquipeIdEditRouteImport } from './routes/equipe.$id.edit'
-import { Route as AdminsIdEditRouteImport } from './routes/admins.$id.edit'
+import { Route as rootRouteImport } from "./routes/__root";
+import { Route as ResidentesRouteImport } from "./routes/residentes";
+import { Route as RelatoriosRouteImport } from "./routes/relatorios";
+import { Route as PlantaoRouteImport } from "./routes/plantao";
+import { Route as MedicamentosRouteImport } from "./routes/medicamentos";
+import { Route as EquipeRouteImport } from "./routes/equipe";
+import { Route as DashboardRouteImport } from "./routes/dashboard";
+import { Route as ConfiguracoesRouteImport } from "./routes/configuracoes";
+import { Route as AuditoriaRouteImport } from "./routes/auditoria";
+import { Route as AdminsRouteImport } from "./routes/admins";
+import { Route as IndexRouteImport } from "./routes/index";
+import { Route as ResidentesIndexRouteImport } from "./routes/residentes.index";
+import { Route as EquipeIndexRouteImport } from "./routes/equipe.index";
+import { Route as AdminsIndexRouteImport } from "./routes/admins.index";
+import { Route as ResidentesNewRouteImport } from "./routes/residentes.new";
+import { Route as EquipeNewRouteImport } from "./routes/equipe.new";
+import { Route as AdminsNewRouteImport } from "./routes/admins.new";
+import { Route as ResidentesIdIndexRouteImport } from "./routes/residentes.$id.index";
+import { Route as ResidentesIdEditRouteImport } from "./routes/residentes.$id.edit";
+import { Route as EquipeIdEditRouteImport } from "./routes/equipe.$id.edit";
+import { Route as AdminsIdEditRouteImport } from "./routes/admins.$id.edit";
 
 const ResidentesRoute = ResidentesRouteImport.update({
-  id: '/residentes',
-  path: '/residentes',
+  id: "/residentes",
+  path: "/residentes",
   getParentRoute: () => rootRouteImport,
-} as any)
+} as any);
 const RelatoriosRoute = RelatoriosRouteImport.update({
-  id: '/relatorios',
-  path: '/relatorios',
+  id: "/relatorios",
+  path: "/relatorios",
   getParentRoute: () => rootRouteImport,
-} as any)
+} as any);
+const PlantaoRoute = PlantaoRouteImport.update({
+  id: "/plantao",
+  path: "/plantao",
+  getParentRoute: () => rootRouteImport,
+} as any);
 const MedicamentosRoute = MedicamentosRouteImport.update({
-  id: '/medicamentos',
-  path: '/medicamentos',
+  id: "/medicamentos",
+  path: "/medicamentos",
   getParentRoute: () => rootRouteImport,
-} as any)
+} as any);
 const EquipeRoute = EquipeRouteImport.update({
-  id: '/equipe',
-  path: '/equipe',
+  id: "/equipe",
+  path: "/equipe",
   getParentRoute: () => rootRouteImport,
-} as any)
+} as any);
 const DashboardRoute = DashboardRouteImport.update({
-  id: '/dashboard',
-  path: '/dashboard',
+  id: "/dashboard",
+  path: "/dashboard",
   getParentRoute: () => rootRouteImport,
-} as any)
+} as any);
 const ConfiguracoesRoute = ConfiguracoesRouteImport.update({
-  id: '/configuracoes',
-  path: '/configuracoes',
+  id: "/configuracoes",
+  path: "/configuracoes",
   getParentRoute: () => rootRouteImport,
-} as any)
+} as any);
+const AuditoriaRoute = AuditoriaRouteImport.update({
+  id: "/auditoria",
+  path: "/auditoria",
+  getParentRoute: () => rootRouteImport,
+} as any);
 const AdminsRoute = AdminsRouteImport.update({
-  id: '/admins',
-  path: '/admins',
+  id: "/admins",
+  path: "/admins",
   getParentRoute: () => rootRouteImport,
-} as any)
+} as any);
 const IndexRoute = IndexRouteImport.update({
-  id: '/',
-  path: '/',
+  id: "/",
+  path: "/",
   getParentRoute: () => rootRouteImport,
-} as any)
+} as any);
 const ResidentesIndexRoute = ResidentesIndexRouteImport.update({
-  id: '/',
-  path: '/',
+  id: "/",
+  path: "/",
   getParentRoute: () => ResidentesRoute,
-} as any)
+} as any);
 const EquipeIndexRoute = EquipeIndexRouteImport.update({
-  id: '/',
-  path: '/',
+  id: "/",
+  path: "/",
   getParentRoute: () => EquipeRoute,
-} as any)
+} as any);
 const AdminsIndexRoute = AdminsIndexRouteImport.update({
-  id: '/',
-  path: '/',
+  id: "/",
+  path: "/",
   getParentRoute: () => AdminsRoute,
-} as any)
+} as any);
 const ResidentesNewRoute = ResidentesNewRouteImport.update({
-  id: '/new',
-  path: '/new',
+  id: "/new",
+  path: "/new",
   getParentRoute: () => ResidentesRoute,
-} as any)
+} as any);
 const EquipeNewRoute = EquipeNewRouteImport.update({
-  id: '/new',
-  path: '/new',
+  id: "/new",
+  path: "/new",
   getParentRoute: () => EquipeRoute,
-} as any)
+} as any);
 const AdminsNewRoute = AdminsNewRouteImport.update({
-  id: '/new',
-  path: '/new',
+  id: "/new",
+  path: "/new",
   getParentRoute: () => AdminsRoute,
-} as any)
-const ResidentesIdEditRoute = ResidentesIdEditRouteImport.update({
-  id: '/$id/edit',
-  path: '/$id/edit',
+} as any);
+const ResidentesIdIndexRoute = ResidentesIdIndexRouteImport.update({
+  id: "/$id/",
+  path: "/$id/",
   getParentRoute: () => ResidentesRoute,
-} as any)
+} as any);
+const ResidentesIdEditRoute = ResidentesIdEditRouteImport.update({
+  id: "/$id/edit",
+  path: "/$id/edit",
+  getParentRoute: () => ResidentesRoute,
+} as any);
 const EquipeIdEditRoute = EquipeIdEditRouteImport.update({
-  id: '/$id/edit',
-  path: '/$id/edit',
+  id: "/$id/edit",
+  path: "/$id/edit",
   getParentRoute: () => EquipeRoute,
-} as any)
+} as any);
 const AdminsIdEditRoute = AdminsIdEditRouteImport.update({
-  id: '/$id/edit',
-  path: '/$id/edit',
+  id: "/$id/edit",
+  path: "/$id/edit",
   getParentRoute: () => AdminsRoute,
-} as any)
+} as any);
 
 export interface FileRoutesByFullPath {
-  '/': typeof IndexRoute
-  '/admins': typeof AdminsRouteWithChildren
-  '/configuracoes': typeof ConfiguracoesRoute
-  '/dashboard': typeof DashboardRoute
-  '/equipe': typeof EquipeRouteWithChildren
-  '/medicamentos': typeof MedicamentosRoute
-  '/relatorios': typeof RelatoriosRoute
-  '/residentes': typeof ResidentesRouteWithChildren
-  '/admins/new': typeof AdminsNewRoute
-  '/equipe/new': typeof EquipeNewRoute
-  '/residentes/new': typeof ResidentesNewRoute
-  '/admins/': typeof AdminsIndexRoute
-  '/equipe/': typeof EquipeIndexRoute
-  '/residentes/': typeof ResidentesIndexRoute
-  '/admins/$id/edit': typeof AdminsIdEditRoute
-  '/equipe/$id/edit': typeof EquipeIdEditRoute
-  '/residentes/$id/edit': typeof ResidentesIdEditRoute
+  "/": typeof IndexRoute;
+  "/admins": typeof AdminsRouteWithChildren;
+  "/auditoria": typeof AuditoriaRoute;
+  "/configuracoes": typeof ConfiguracoesRoute;
+  "/dashboard": typeof DashboardRoute;
+  "/equipe": typeof EquipeRouteWithChildren;
+  "/medicamentos": typeof MedicamentosRoute;
+  "/plantao": typeof PlantaoRoute;
+  "/relatorios": typeof RelatoriosRoute;
+  "/residentes": typeof ResidentesRouteWithChildren;
+  "/admins/new": typeof AdminsNewRoute;
+  "/equipe/new": typeof EquipeNewRoute;
+  "/residentes/new": typeof ResidentesNewRoute;
+  "/admins/": typeof AdminsIndexRoute;
+  "/equipe/": typeof EquipeIndexRoute;
+  "/residentes/": typeof ResidentesIndexRoute;
+  "/admins/$id/edit": typeof AdminsIdEditRoute;
+  "/equipe/$id/edit": typeof EquipeIdEditRoute;
+  "/residentes/$id/edit": typeof ResidentesIdEditRoute;
+  "/residentes/$id/": typeof ResidentesIdIndexRoute;
 }
 export interface FileRoutesByTo {
-  '/': typeof IndexRoute
-  '/configuracoes': typeof ConfiguracoesRoute
-  '/dashboard': typeof DashboardRoute
-  '/medicamentos': typeof MedicamentosRoute
-  '/relatorios': typeof RelatoriosRoute
-  '/admins/new': typeof AdminsNewRoute
-  '/equipe/new': typeof EquipeNewRoute
-  '/residentes/new': typeof ResidentesNewRoute
-  '/admins': typeof AdminsIndexRoute
-  '/equipe': typeof EquipeIndexRoute
-  '/residentes': typeof ResidentesIndexRoute
-  '/admins/$id/edit': typeof AdminsIdEditRoute
-  '/equipe/$id/edit': typeof EquipeIdEditRoute
-  '/residentes/$id/edit': typeof ResidentesIdEditRoute
+  "/": typeof IndexRoute;
+  "/auditoria": typeof AuditoriaRoute;
+  "/configuracoes": typeof ConfiguracoesRoute;
+  "/dashboard": typeof DashboardRoute;
+  "/medicamentos": typeof MedicamentosRoute;
+  "/plantao": typeof PlantaoRoute;
+  "/relatorios": typeof RelatoriosRoute;
+  "/admins/new": typeof AdminsNewRoute;
+  "/equipe/new": typeof EquipeNewRoute;
+  "/residentes/new": typeof ResidentesNewRoute;
+  "/admins": typeof AdminsIndexRoute;
+  "/equipe": typeof EquipeIndexRoute;
+  "/residentes": typeof ResidentesIndexRoute;
+  "/admins/$id/edit": typeof AdminsIdEditRoute;
+  "/equipe/$id/edit": typeof EquipeIdEditRoute;
+  "/residentes/$id/edit": typeof ResidentesIdEditRoute;
+  "/residentes/$id": typeof ResidentesIdIndexRoute;
 }
 export interface FileRoutesById {
-  __root__: typeof rootRouteImport
-  '/': typeof IndexRoute
-  '/admins': typeof AdminsRouteWithChildren
-  '/configuracoes': typeof ConfiguracoesRoute
-  '/dashboard': typeof DashboardRoute
-  '/equipe': typeof EquipeRouteWithChildren
-  '/medicamentos': typeof MedicamentosRoute
-  '/relatorios': typeof RelatoriosRoute
-  '/residentes': typeof ResidentesRouteWithChildren
-  '/admins/new': typeof AdminsNewRoute
-  '/equipe/new': typeof EquipeNewRoute
-  '/residentes/new': typeof ResidentesNewRoute
-  '/admins/': typeof AdminsIndexRoute
-  '/equipe/': typeof EquipeIndexRoute
-  '/residentes/': typeof ResidentesIndexRoute
-  '/admins/$id/edit': typeof AdminsIdEditRoute
-  '/equipe/$id/edit': typeof EquipeIdEditRoute
-  '/residentes/$id/edit': typeof ResidentesIdEditRoute
+  __root__: typeof rootRouteImport;
+  "/": typeof IndexRoute;
+  "/admins": typeof AdminsRouteWithChildren;
+  "/auditoria": typeof AuditoriaRoute;
+  "/configuracoes": typeof ConfiguracoesRoute;
+  "/dashboard": typeof DashboardRoute;
+  "/equipe": typeof EquipeRouteWithChildren;
+  "/medicamentos": typeof MedicamentosRoute;
+  "/plantao": typeof PlantaoRoute;
+  "/relatorios": typeof RelatoriosRoute;
+  "/residentes": typeof ResidentesRouteWithChildren;
+  "/admins/new": typeof AdminsNewRoute;
+  "/equipe/new": typeof EquipeNewRoute;
+  "/residentes/new": typeof ResidentesNewRoute;
+  "/admins/": typeof AdminsIndexRoute;
+  "/equipe/": typeof EquipeIndexRoute;
+  "/residentes/": typeof ResidentesIndexRoute;
+  "/admins/$id/edit": typeof AdminsIdEditRoute;
+  "/equipe/$id/edit": typeof EquipeIdEditRoute;
+  "/residentes/$id/edit": typeof ResidentesIdEditRoute;
+  "/residentes/$id/": typeof ResidentesIdIndexRoute;
 }
 export interface FileRouteTypes {
-  fileRoutesByFullPath: FileRoutesByFullPath
+  fileRoutesByFullPath: FileRoutesByFullPath;
   fullPaths:
-    | '/'
-    | '/admins'
-    | '/configuracoes'
-    | '/dashboard'
-    | '/equipe'
-    | '/medicamentos'
-    | '/relatorios'
-    | '/residentes'
-    | '/admins/new'
-    | '/equipe/new'
-    | '/residentes/new'
-    | '/admins/'
-    | '/equipe/'
-    | '/residentes/'
-    | '/admins/$id/edit'
-    | '/equipe/$id/edit'
-    | '/residentes/$id/edit'
-  fileRoutesByTo: FileRoutesByTo
+    | "/"
+    | "/admins"
+    | "/auditoria"
+    | "/configuracoes"
+    | "/dashboard"
+    | "/equipe"
+    | "/medicamentos"
+    | "/plantao"
+    | "/relatorios"
+    | "/residentes"
+    | "/admins/new"
+    | "/equipe/new"
+    | "/residentes/new"
+    | "/admins/"
+    | "/equipe/"
+    | "/residentes/"
+    | "/admins/$id/edit"
+    | "/equipe/$id/edit"
+    | "/residentes/$id/edit"
+    | "/residentes/$id/";
+  fileRoutesByTo: FileRoutesByTo;
   to:
-    | '/'
-    | '/configuracoes'
-    | '/dashboard'
-    | '/medicamentos'
-    | '/relatorios'
-    | '/admins/new'
-    | '/equipe/new'
-    | '/residentes/new'
-    | '/admins'
-    | '/equipe'
-    | '/residentes'
-    | '/admins/$id/edit'
-    | '/equipe/$id/edit'
-    | '/residentes/$id/edit'
+    | "/"
+    | "/auditoria"
+    | "/configuracoes"
+    | "/dashboard"
+    | "/medicamentos"
+    | "/plantao"
+    | "/relatorios"
+    | "/admins/new"
+    | "/equipe/new"
+    | "/residentes/new"
+    | "/admins"
+    | "/equipe"
+    | "/residentes"
+    | "/admins/$id/edit"
+    | "/equipe/$id/edit"
+    | "/residentes/$id/edit"
+    | "/residentes/$id";
   id:
-    | '__root__'
-    | '/'
-    | '/admins'
-    | '/configuracoes'
-    | '/dashboard'
-    | '/equipe'
-    | '/medicamentos'
-    | '/relatorios'
-    | '/residentes'
-    | '/admins/new'
-    | '/equipe/new'
-    | '/residentes/new'
-    | '/admins/'
-    | '/equipe/'
-    | '/residentes/'
-    | '/admins/$id/edit'
-    | '/equipe/$id/edit'
-    | '/residentes/$id/edit'
-  fileRoutesById: FileRoutesById
+    | "__root__"
+    | "/"
+    | "/admins"
+    | "/auditoria"
+    | "/configuracoes"
+    | "/dashboard"
+    | "/equipe"
+    | "/medicamentos"
+    | "/plantao"
+    | "/relatorios"
+    | "/residentes"
+    | "/admins/new"
+    | "/equipe/new"
+    | "/residentes/new"
+    | "/admins/"
+    | "/equipe/"
+    | "/residentes/"
+    | "/admins/$id/edit"
+    | "/equipe/$id/edit"
+    | "/residentes/$id/edit"
+    | "/residentes/$id/";
+  fileRoutesById: FileRoutesById;
 }
 export interface RootRouteChildren {
-  IndexRoute: typeof IndexRoute
-  AdminsRoute: typeof AdminsRouteWithChildren
-  ConfiguracoesRoute: typeof ConfiguracoesRoute
-  DashboardRoute: typeof DashboardRoute
-  EquipeRoute: typeof EquipeRouteWithChildren
-  MedicamentosRoute: typeof MedicamentosRoute
-  RelatoriosRoute: typeof RelatoriosRoute
-  ResidentesRoute: typeof ResidentesRouteWithChildren
+  IndexRoute: typeof IndexRoute;
+  AdminsRoute: typeof AdminsRouteWithChildren;
+  AuditoriaRoute: typeof AuditoriaRoute;
+  ConfiguracoesRoute: typeof ConfiguracoesRoute;
+  DashboardRoute: typeof DashboardRoute;
+  EquipeRoute: typeof EquipeRouteWithChildren;
+  MedicamentosRoute: typeof MedicamentosRoute;
+  PlantaoRoute: typeof PlantaoRoute;
+  RelatoriosRoute: typeof RelatoriosRoute;
+  ResidentesRoute: typeof ResidentesRouteWithChildren;
 }
 
-declare module '@tanstack/react-router' {
+declare module "@tanstack/react-router" {
   interface FileRoutesByPath {
-    '/residentes': {
-      id: '/residentes'
-      path: '/residentes'
-      fullPath: '/residentes'
-      preLoaderRoute: typeof ResidentesRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/relatorios': {
-      id: '/relatorios'
-      path: '/relatorios'
-      fullPath: '/relatorios'
-      preLoaderRoute: typeof RelatoriosRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/medicamentos': {
-      id: '/medicamentos'
-      path: '/medicamentos'
-      fullPath: '/medicamentos'
-      preLoaderRoute: typeof MedicamentosRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/equipe': {
-      id: '/equipe'
-      path: '/equipe'
-      fullPath: '/equipe'
-      preLoaderRoute: typeof EquipeRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/dashboard': {
-      id: '/dashboard'
-      path: '/dashboard'
-      fullPath: '/dashboard'
-      preLoaderRoute: typeof DashboardRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/configuracoes': {
-      id: '/configuracoes'
-      path: '/configuracoes'
-      fullPath: '/configuracoes'
-      preLoaderRoute: typeof ConfiguracoesRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/admins': {
-      id: '/admins'
-      path: '/admins'
-      fullPath: '/admins'
-      preLoaderRoute: typeof AdminsRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/': {
-      id: '/'
-      path: '/'
-      fullPath: '/'
-      preLoaderRoute: typeof IndexRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/residentes/': {
-      id: '/residentes/'
-      path: '/'
-      fullPath: '/residentes/'
-      preLoaderRoute: typeof ResidentesIndexRouteImport
-      parentRoute: typeof ResidentesRoute
-    }
-    '/equipe/': {
-      id: '/equipe/'
-      path: '/'
-      fullPath: '/equipe/'
-      preLoaderRoute: typeof EquipeIndexRouteImport
-      parentRoute: typeof EquipeRoute
-    }
-    '/admins/': {
-      id: '/admins/'
-      path: '/'
-      fullPath: '/admins/'
-      preLoaderRoute: typeof AdminsIndexRouteImport
-      parentRoute: typeof AdminsRoute
-    }
-    '/residentes/new': {
-      id: '/residentes/new'
-      path: '/new'
-      fullPath: '/residentes/new'
-      preLoaderRoute: typeof ResidentesNewRouteImport
-      parentRoute: typeof ResidentesRoute
-    }
-    '/equipe/new': {
-      id: '/equipe/new'
-      path: '/new'
-      fullPath: '/equipe/new'
-      preLoaderRoute: typeof EquipeNewRouteImport
-      parentRoute: typeof EquipeRoute
-    }
-    '/admins/new': {
-      id: '/admins/new'
-      path: '/new'
-      fullPath: '/admins/new'
-      preLoaderRoute: typeof AdminsNewRouteImport
-      parentRoute: typeof AdminsRoute
-    }
-    '/residentes/$id/edit': {
-      id: '/residentes/$id/edit'
-      path: '/$id/edit'
-      fullPath: '/residentes/$id/edit'
-      preLoaderRoute: typeof ResidentesIdEditRouteImport
-      parentRoute: typeof ResidentesRoute
-    }
-    '/equipe/$id/edit': {
-      id: '/equipe/$id/edit'
-      path: '/$id/edit'
-      fullPath: '/equipe/$id/edit'
-      preLoaderRoute: typeof EquipeIdEditRouteImport
-      parentRoute: typeof EquipeRoute
-    }
-    '/admins/$id/edit': {
-      id: '/admins/$id/edit'
-      path: '/$id/edit'
-      fullPath: '/admins/$id/edit'
-      preLoaderRoute: typeof AdminsIdEditRouteImport
-      parentRoute: typeof AdminsRoute
-    }
+    "/residentes": {
+      id: "/residentes";
+      path: "/residentes";
+      fullPath: "/residentes";
+      preLoaderRoute: typeof ResidentesRouteImport;
+      parentRoute: typeof rootRouteImport;
+    };
+    "/relatorios": {
+      id: "/relatorios";
+      path: "/relatorios";
+      fullPath: "/relatorios";
+      preLoaderRoute: typeof RelatoriosRouteImport;
+      parentRoute: typeof rootRouteImport;
+    };
+    "/plantao": {
+      id: "/plantao";
+      path: "/plantao";
+      fullPath: "/plantao";
+      preLoaderRoute: typeof PlantaoRouteImport;
+      parentRoute: typeof rootRouteImport;
+    };
+    "/medicamentos": {
+      id: "/medicamentos";
+      path: "/medicamentos";
+      fullPath: "/medicamentos";
+      preLoaderRoute: typeof MedicamentosRouteImport;
+      parentRoute: typeof rootRouteImport;
+    };
+    "/equipe": {
+      id: "/equipe";
+      path: "/equipe";
+      fullPath: "/equipe";
+      preLoaderRoute: typeof EquipeRouteImport;
+      parentRoute: typeof rootRouteImport;
+    };
+    "/dashboard": {
+      id: "/dashboard";
+      path: "/dashboard";
+      fullPath: "/dashboard";
+      preLoaderRoute: typeof DashboardRouteImport;
+      parentRoute: typeof rootRouteImport;
+    };
+    "/configuracoes": {
+      id: "/configuracoes";
+      path: "/configuracoes";
+      fullPath: "/configuracoes";
+      preLoaderRoute: typeof ConfiguracoesRouteImport;
+      parentRoute: typeof rootRouteImport;
+    };
+    "/auditoria": {
+      id: "/auditoria";
+      path: "/auditoria";
+      fullPath: "/auditoria";
+      preLoaderRoute: typeof AuditoriaRouteImport;
+      parentRoute: typeof rootRouteImport;
+    };
+    "/admins": {
+      id: "/admins";
+      path: "/admins";
+      fullPath: "/admins";
+      preLoaderRoute: typeof AdminsRouteImport;
+      parentRoute: typeof rootRouteImport;
+    };
+    "/": {
+      id: "/";
+      path: "/";
+      fullPath: "/";
+      preLoaderRoute: typeof IndexRouteImport;
+      parentRoute: typeof rootRouteImport;
+    };
+    "/residentes/": {
+      id: "/residentes/";
+      path: "/";
+      fullPath: "/residentes/";
+      preLoaderRoute: typeof ResidentesIndexRouteImport;
+      parentRoute: typeof ResidentesRoute;
+    };
+    "/equipe/": {
+      id: "/equipe/";
+      path: "/";
+      fullPath: "/equipe/";
+      preLoaderRoute: typeof EquipeIndexRouteImport;
+      parentRoute: typeof EquipeRoute;
+    };
+    "/admins/": {
+      id: "/admins/";
+      path: "/";
+      fullPath: "/admins/";
+      preLoaderRoute: typeof AdminsIndexRouteImport;
+      parentRoute: typeof AdminsRoute;
+    };
+    "/residentes/new": {
+      id: "/residentes/new";
+      path: "/new";
+      fullPath: "/residentes/new";
+      preLoaderRoute: typeof ResidentesNewRouteImport;
+      parentRoute: typeof ResidentesRoute;
+    };
+    "/equipe/new": {
+      id: "/equipe/new";
+      path: "/new";
+      fullPath: "/equipe/new";
+      preLoaderRoute: typeof EquipeNewRouteImport;
+      parentRoute: typeof EquipeRoute;
+    };
+    "/admins/new": {
+      id: "/admins/new";
+      path: "/new";
+      fullPath: "/admins/new";
+      preLoaderRoute: typeof AdminsNewRouteImport;
+      parentRoute: typeof AdminsRoute;
+    };
+    "/residentes/$id/": {
+      id: "/residentes/$id/";
+      path: "/$id";
+      fullPath: "/residentes/$id/";
+      preLoaderRoute: typeof ResidentesIdIndexRouteImport;
+      parentRoute: typeof ResidentesRoute;
+    };
+    "/residentes/$id/edit": {
+      id: "/residentes/$id/edit";
+      path: "/$id/edit";
+      fullPath: "/residentes/$id/edit";
+      preLoaderRoute: typeof ResidentesIdEditRouteImport;
+      parentRoute: typeof ResidentesRoute;
+    };
+    "/equipe/$id/edit": {
+      id: "/equipe/$id/edit";
+      path: "/$id/edit";
+      fullPath: "/equipe/$id/edit";
+      preLoaderRoute: typeof EquipeIdEditRouteImport;
+      parentRoute: typeof EquipeRoute;
+    };
+    "/admins/$id/edit": {
+      id: "/admins/$id/edit";
+      path: "/$id/edit";
+      fullPath: "/admins/$id/edit";
+      preLoaderRoute: typeof AdminsIdEditRouteImport;
+      parentRoute: typeof AdminsRoute;
+    };
   }
 }
 
 interface AdminsRouteChildren {
-  AdminsNewRoute: typeof AdminsNewRoute
-  AdminsIndexRoute: typeof AdminsIndexRoute
-  AdminsIdEditRoute: typeof AdminsIdEditRoute
+  AdminsNewRoute: typeof AdminsNewRoute;
+  AdminsIndexRoute: typeof AdminsIndexRoute;
+  AdminsIdEditRoute: typeof AdminsIdEditRoute;
 }
 
 const AdminsRouteChildren: AdminsRouteChildren = {
   AdminsNewRoute: AdminsNewRoute,
   AdminsIndexRoute: AdminsIndexRoute,
   AdminsIdEditRoute: AdminsIdEditRoute,
-}
+};
 
-const AdminsRouteWithChildren =
-  AdminsRoute._addFileChildren(AdminsRouteChildren)
+const AdminsRouteWithChildren = AdminsRoute._addFileChildren(AdminsRouteChildren);
 
 interface EquipeRouteChildren {
-  EquipeNewRoute: typeof EquipeNewRoute
-  EquipeIndexRoute: typeof EquipeIndexRoute
-  EquipeIdEditRoute: typeof EquipeIdEditRoute
+  EquipeNewRoute: typeof EquipeNewRoute;
+  EquipeIndexRoute: typeof EquipeIndexRoute;
+  EquipeIdEditRoute: typeof EquipeIdEditRoute;
 }
 
 const EquipeRouteChildren: EquipeRouteChildren = {
   EquipeNewRoute: EquipeNewRoute,
   EquipeIndexRoute: EquipeIndexRoute,
   EquipeIdEditRoute: EquipeIdEditRoute,
-}
+};
 
-const EquipeRouteWithChildren =
-  EquipeRoute._addFileChildren(EquipeRouteChildren)
+const EquipeRouteWithChildren = EquipeRoute._addFileChildren(EquipeRouteChildren);
 
 interface ResidentesRouteChildren {
-  ResidentesNewRoute: typeof ResidentesNewRoute
-  ResidentesIndexRoute: typeof ResidentesIndexRoute
-  ResidentesIdEditRoute: typeof ResidentesIdEditRoute
+  ResidentesNewRoute: typeof ResidentesNewRoute;
+  ResidentesIndexRoute: typeof ResidentesIndexRoute;
+  ResidentesIdEditRoute: typeof ResidentesIdEditRoute;
+  ResidentesIdIndexRoute: typeof ResidentesIdIndexRoute;
 }
 
 const ResidentesRouteChildren: ResidentesRouteChildren = {
   ResidentesNewRoute: ResidentesNewRoute,
   ResidentesIndexRoute: ResidentesIndexRoute,
   ResidentesIdEditRoute: ResidentesIdEditRoute,
-}
+  ResidentesIdIndexRoute: ResidentesIdIndexRoute,
+};
 
-const ResidentesRouteWithChildren = ResidentesRoute._addFileChildren(
-  ResidentesRouteChildren,
-)
+const ResidentesRouteWithChildren = ResidentesRoute._addFileChildren(ResidentesRouteChildren);
 
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   AdminsRoute: AdminsRouteWithChildren,
+  AuditoriaRoute: AuditoriaRoute,
   ConfiguracoesRoute: ConfiguracoesRoute,
   DashboardRoute: DashboardRoute,
   EquipeRoute: EquipeRouteWithChildren,
   MedicamentosRoute: MedicamentosRoute,
+  PlantaoRoute: PlantaoRoute,
   RelatoriosRoute: RelatoriosRoute,
   ResidentesRoute: ResidentesRouteWithChildren,
-}
+};
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)
-  ._addFileTypes<FileRouteTypes>()
+  ._addFileTypes<FileRouteTypes>();
 
-import type { getRouter } from './router.tsx'
-import type { startInstance } from './start.ts'
-declare module '@tanstack/react-start' {
+import type { getRouter } from "./router.tsx";
+import type { startInstance } from "./start.ts";
+declare module "@tanstack/react-start" {
   interface Register {
-    ssr: true
-    router: Awaited<ReturnType<typeof getRouter>>
-    config: Awaited<ReturnType<typeof startInstance.getOptions>>
+    ssr: true;
+    router: Awaited<ReturnType<typeof getRouter>>;
+    config: Awaited<ReturnType<typeof startInstance.getOptions>>;
   }
 }

@@ -1,13 +1,15 @@
-import type { ReactNode } from "react";
+import { useState, type ReactNode } from "react";
+import { toast } from "sonner";
 import { Link } from "@tanstack/react-router";
 import { FormSelect } from "@/components/FormSelect";
+import { generatePassword, MAX_PASSWORD_LENGTH, MIN_PASSWORD_LENGTH } from "@/lib/password";
 
 export type AdminFormValues = {
   name: string;
   email: string;
   role: "Super Admin" | "Admin";
-  phone: string;
-  sendInvite: boolean;
+  /** Temporary password. Required on create; on edit, empty keeps the current one. */
+  password: string;
 };
 
 export function AdminForm({
@@ -27,6 +29,16 @@ export function AdminForm({
 }) {
   const set = <K extends keyof AdminFormValues>(k: K, v: AdminFormValues[K]) =>
     onChange({ ...values, [k]: v });
+  const [showPassword, setShowPassword] = useState(false);
+
+  const copyPassword = async () => {
+    try {
+      await navigator.clipboard.writeText(values.password);
+      toast.success("Senha copiada");
+    } catch {
+      toast.error("Não foi possível copiar a senha");
+    }
+  };
 
   return (
     <form onSubmit={onSubmit} className="space-y-6">
@@ -37,7 +49,9 @@ export function AdminForm({
             className="rounded-lg p-2 text-muted-foreground hover:bg-accent hover:text-foreground transition"
             aria-label="Voltar"
           >
-            <span className="material-symbols-outlined" style={{ fontSize: 22 }}>arrow_back</span>
+            <span className="material-symbols-outlined" style={{ fontSize: 22 }}>
+              arrow_back
+            </span>
           </Link>
           <div>
             <h2 className="text-2xl font-bold tracking-tight text-foreground">
@@ -60,7 +74,9 @@ export function AdminForm({
           </div>
           <div>
             <h3 className="text-base font-bold text-foreground">Dados do administrador</h3>
-            <p className="text-xs text-muted-foreground">As informações ficam visíveis para a equipe gestora.</p>
+            <p className="text-xs text-muted-foreground">
+              As informações ficam visíveis para a equipe gestora.
+            </p>
           </div>
         </div>
 
@@ -86,15 +102,6 @@ export function AdminForm({
             />
           </Field>
 
-          <Field label="Telefone" icon="call">
-            <input
-              value={values.phone}
-              onChange={(e) => set("phone", e.target.value)}
-              placeholder="(00) 00000-0000"
-              className="w-full bg-transparent text-sm focus:outline-none placeholder:text-muted-foreground"
-            />
-          </Field>
-
           <Field label="Nível de acesso" icon="admin_panel_settings">
             <FormSelect
               bare
@@ -111,34 +118,80 @@ export function AdminForm({
 
       <section className="rounded-2xl border border-border bg-card p-5 space-y-4">
         <div>
-          <h3 className="text-base font-bold text-foreground">Permissões</h3>
+          <h3 className="text-base font-bold text-foreground">
+            {mode === "create" ? "Senha temporária" : "Redefinir senha"}
+          </h3>
           <p className="text-xs text-muted-foreground mt-0.5">
-            Escolha como o convite será entregue ao novo administrador.
+            {mode === "create"
+              ? "Entregue esta senha ao novo administrador em mãos ou por um canal seguro. No primeiro acesso ele será obrigado a escolher a própria senha."
+              : "Deixe em branco para manter a senha atual. Se preencher, a pessoa precisará trocá-la no próximo acesso."}
           </p>
         </div>
 
-        <label className="flex items-start gap-3 rounded-xl border border-border p-4 hover:bg-muted/30 transition cursor-pointer">
+        <Field label={mode === "create" ? "Senha" : "Nova senha temporária"} icon="lock">
           <input
-            type="checkbox"
-            checked={values.sendInvite}
-            onChange={(e) => set("sendInvite", e.target.checked)}
-            className="mt-0.5 h-4 w-4 rounded border-input text-primary focus:ring-primary"
+            required={mode === "create"}
+            type={showPassword ? "text" : "password"}
+            autoComplete="new-password"
+            minLength={MIN_PASSWORD_LENGTH}
+            maxLength={MAX_PASSWORD_LENGTH}
+            value={values.password}
+            onChange={(e) => set("password", e.target.value)}
+            placeholder={`Mínimo de ${MIN_PASSWORD_LENGTH} caracteres`}
+            className="w-full bg-transparent text-sm font-mono focus:outline-none placeholder:font-sans placeholder:text-muted-foreground"
           />
-          <div className="flex-1">
-            <p className="text-sm font-semibold text-foreground">Enviar convite por e-mail</p>
-            <p className="text-xs text-muted-foreground mt-0.5">
-              Um link seguro será enviado para que o administrador defina a própria senha.
-            </p>
-          </div>
-        </label>
+          <button
+            type="button"
+            onClick={() => setShowPassword((v) => !v)}
+            aria-label={showPassword ? "Ocultar senha" : "Mostrar senha"}
+            className="text-muted-foreground hover:text-foreground"
+          >
+            <span className="material-symbols-outlined" style={{ fontSize: 20 }}>
+              {showPassword ? "visibility_off" : "visibility"}
+            </span>
+          </button>
+        </Field>
+
+        <div className="flex flex-wrap gap-2">
+          <button
+            type="button"
+            onClick={() => {
+              set("password", generatePassword());
+              setShowPassword(true);
+            }}
+            className="inline-flex items-center gap-2 rounded-xl border border-input bg-card px-3.5 py-2 text-sm font-semibold hover:bg-accent transition"
+          >
+            <span className="material-symbols-outlined" style={{ fontSize: 18 }}>
+              autorenew
+            </span>
+            Gerar senha
+          </button>
+          <button
+            type="button"
+            disabled={!values.password}
+            onClick={copyPassword}
+            className="inline-flex items-center gap-2 rounded-xl border border-input bg-card px-3.5 py-2 text-sm font-semibold hover:bg-accent transition disabled:opacity-50"
+          >
+            <span className="material-symbols-outlined" style={{ fontSize: 18 }}>
+              content_copy
+            </span>
+            Copiar
+          </button>
+        </div>
 
         <div className="rounded-xl border border-border bg-primary-soft/60 px-4 py-3 flex items-start gap-3">
-          <span className="material-symbols-outlined icon-fill text-primary mt-0.5" style={{ fontSize: 20 }}>
+          <span
+            className="material-symbols-outlined icon-fill text-primary mt-0.5"
+            style={{ fontSize: 20 }}
+          >
             shield_person
           </span>
           <p className="text-xs text-foreground">
-            <span className="font-semibold">Super Admins</span> podem cadastrar, editar e remover outros administradores.{" "}
-            <span className="text-muted-foreground">Admins têm acesso ao painel sem permissões de gestão.</span>
+            <span className="font-semibold">Super Admins</span> podem cadastrar, editar e remover
+            outros administradores.{" "}
+            <span className="text-muted-foreground">
+              Admins têm acesso ao painel sem permissões de gestão.
+            </span>
           </p>
         </div>
       </section>
@@ -164,15 +217,7 @@ export function AdminForm({
   );
 }
 
-function Field({
-  label,
-  icon,
-  children,
-}: {
-  label: string;
-  icon: string;
-  children: ReactNode;
-}) {
+function Field({ label, icon, children }: { label: string; icon: string; children: ReactNode }) {
   return (
     <label className="block">
       <span className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">

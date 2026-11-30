@@ -8,7 +8,6 @@ de medicamentos), profissionais de saúde, administradores e relatórios de ades
 
 - **NestJS 11** (Express) — framework HTTP, DI, decorators
 - **Prisma 7** + `@prisma/adapter-pg` — ORM sobre **PostgreSQL**
-- **Redis** (`ioredis`) — cache-aside, rate limit e revogação de token (opcional, ver abaixo)
 - **JWT** (`@nestjs/jwt` + `passport-jwt`) — autenticação stateless
 - **bcrypt** — hash de senhas
 - **class-validator` / `class-transformer** — validação de DTOs (`ValidationPipe` global com
@@ -20,7 +19,7 @@ de medicamentos), profissionais de saúde, administradores e relatórios de ades
 
 ```bash
 cp .env.example .env
-docker compose up -d db redis # Postgres (5433) e Redis (6379)
+docker compose up -d db       # Postgres (5433)
 npm install
 npx prisma migrate deploy     # aplica migrations
 npm run seed                  # popula dados de exemplo (residentes, prescrições, doses, etc.)
@@ -29,11 +28,9 @@ npm run start:dev             # API em http://localhost:3000
 
 Ou tudo via Docker: `docker compose up --build` (o container roda `prisma migrate deploy`,
 carrega o seed **só se o banco estiver vazio** — `SEED_ON_START=true` + `SEED_ONLY_IF_EMPTY` — e
-sobe a API; o compose define healthcheck em `/health`). Roteiro de demonstração Postgres + Redis:
-`docker compose exec api node scripts/demo.js` (`scripts/demo.js`): mostra o SQL real (via
-`pg_stat_statements`, habilitado no `db` do compose) e os comandos Redis da API (via `MONITOR`).
+sobe a API; o compose define healthcheck em `/health`). Para inspecionar o banco: `docker compose exec db psql -U meditrack -d meditrack_db`.
 
-Variáveis de ambiente (`.env.example`): `DATABASE_URL`, `JWT_SECRET`, `REDIS_URL` (opcional), `PORT` (default 3000),
+Variáveis de ambiente (`.env.example`): `DATABASE_URL`, `JWT_SECRET`, `PORT` (default 3000),
 `CORS_ORIGIN` (allow-list separada por vírgula; vazio em dev reflete a origin da requisição).
 
 Scripts úteis: `npm run lint`, `npm run test`, `npm run test:e2e`, `npm run format`.
@@ -46,15 +43,13 @@ padrão Controller → Service → Repository (quando há acesso a dados mais el
 ### Autenticação (`modules/auth`)
 - `POST /auth/login` (rota `@Public()`, sem guard) — valida email/senha com bcrypt e devolve um
   `access_token` JWT (`sub`, `email`, `role` no payload, mais `jti` único). Limite de **5 falhas
-  em 15 min por IP+email** (responde 429; contador no Redis, zera no sucesso).
-- `POST /auth/logout` (autenticado) — revoga o token: o `jti` entra numa denylist no Redis com TTL
-  igual ao tempo restante do JWT. Sem Redis a revogação não funciona (o logout só responde ok).
+  em 15 min por IP+email** (responde 429; contador em memória do processo (`LoginAttemptsService`), zera no sucesso).
+- `POST /auth/logout` (autenticado) — revoga o token: o `jti` entra numa tabela `RevokedToken` (Postgres);
+  linhas expiradas são removidas a cada hora (`TokenRevocationService`).
 - `JwtAuthGuard` (`shared/guards/jwt-auth.guard.ts`) protege as demais rotas globalmente exceto
   as marcadas com `@Public()`. `JwtStrategy` (`modules/auth/strategies/jwt.strategy.ts`) valida o
-  token; o usuário carregado é cacheado (60s, sem hash de senha) e invalidado em
-  update/remove de admin. `JWT_SECRET` é **obrigatório** (a API não sobe sem ele).
-  `User.lastAccess` é registrado num hash do Redis a cada request autenticado e gravado no
-  Postgres em lote (1 min) por `LastAccessService`.
+  token: confere a tabela `RevokedToken` e carrega o usuário do Postgres a cada request (sem hash de senha). `JWT_SECRET` é **obrigatório** (a API não sobe sem ele).
+  `User.lastAccess` é gravado por `LastAccessService` no máximo 1x/min por usuário.
 - `RolesGuard` + decorator `@Roles(...)` (`shared/guards/roles.guard.ts`,
   `shared/decorators/roles.decorator.ts`) restringem endpoints por papel.
 
@@ -65,6 +60,13 @@ padrão Controller → Service → Repository (quando há acesso a dados mais el
 
 ### Usuários (`modules/users`)
 - `GET /users/me` — retorna o perfil do usuário autenticado (nome, iniciais, avatar, role).
+
+- `PATCH /users/me/password` — `{ currentPassword, newPassword }` (8 a 72 caracteres); confere a senha atual
+  e limpa `mustChangePassword`. Limite próprio de 5 req/min.
+- **Senhas definidas por admin são temporárias:** `POST /admin/register` exige senha (mín. 8) e marca
+  `User.mustChangePassword`; redefinir a senha em `PATCH /admin/:id` também marca. Não existe mais senha padrão.
+  A migration marca como "trocar senha" as contas de admin existentes (exceto as do seed de demonstração),
+  pois antes todas nasciam com `changeme123`.
 
 ### Administradores (`modules/admin`) — somente `SUPER_ADMIN`
 - `GET /admin`, `GET /admin/:id`, `POST /admin/register`, `PATCH /admin/:id`, `DELETE /admin/:id`
@@ -89,11 +91,46 @@ padrão Controller → Service → Repository (quando há acesso a dados mais el
 - Modelo `Professional`: nome, cargo/função, iniciais, registro profissional (COREN/CRM), email,
   telefone, bio, ativo/inativo.
 
-### Eventos de dose (`DoseEvent`, sem controller próprio hoje)
-- Registra cada horário programado de uma prescrição para um residente: `scheduledFor`, `status`
-  (`pending`/`confirmed`/`late`/`skipped`), `administeredAt`. É a base dos relatórios de adesão.
-  Gerado no seed; em produção seria criado/atualizado por um job ou pela tela de administração de
-  doses (ainda não há endpoint dedicado de CRUD para `DoseEvent`).
+### Doses (`modules/doses`) — registro e agenda
+- `DoseEvent`: `scheduledFor`, `status` (`pending`/`confirmed`/`late`/`skipped`), `administeredAt`,
+  `administeredById` (quem registrou), `note`, `skipReason` (obrigatório ao não administrar). Único por
+  (`prescriptionId`, `scheduledFor`), o que torna a geração idempotente.
+- **Geração** (`DoseSchedulerService`): a cada 5 min (e no boot) cria as doses de hoje e amanhã a partir de
+  `Prescription.times` (só prescrições `Ativa`, dentro de `startDate`/`endDate`; "Se necessário" não gera;
+  semanal cai no dia da semana de `startDate`). Criar/editar/remover prescrição re-sincroniza as doses
+  pendentes de hoje em diante (as já registradas são preservadas). `DISABLE_DOSE_SCHEDULER=true` desliga o timer.
+- **Fuso:** `src/shared/time.ts` calcula dias e horários em `APP_TIMEZONE` (padrão `America/Sao_Paulo`),
+  independente do TZ do processo (o Dockerfile também define `TZ`).
+- **Regras** (`dose-rules.ts`): dose pendente há mais de 30 min é *atrasada*; confirmar além disso grava `late`;
+  confirmar com mais de 60 min de antecedência é recusado.
+- `GET /doses?date=|from=&to=&residentId=&status=` — doses do dia (ou período de até 31 dias) com `summary`
+  (total/pendentes/atrasadas/confirmadas/atrasadas-dadas/não administradas) e `overdue` calculado.
+- `PATCH /doses/:id/confirm` e `/skip` — qualquer usuário autenticado (cuidadores são `USER`); o responsável é
+  sempre o usuário do token; update condicional evita registro duplo (409). `PATCH /doses/:id/reopen` — só
+  `ADMIN`/`SUPER_ADMIN` (apaga quem/quando/motivo; ainda não há trilha de auditoria).
+- `ResidentStatusService`: `Resident.status` vira `Atrasado` quando há dose atrasada hoje e volta a `Em dia`
+  quando nada está atrasado; `Pausado` é manual e nunca é alterado.
+- **Fechamento automático:** a cada tick, doses `pending` com mais de `AUTO_CLOSE_AFTER_HOURS` (padrão 12 h)
+  viram `skipped` com `skipReason` fixo ("Sem registro (fechada automaticamente)") e sem responsável; a API
+  expõe `autoClosed: true`. Contam como não adesão nos relatórios. Um admin pode `reopen` para registrar
+  retroativamente: `reopenedAt` impede novo fechamento automático (a confirmação vira `late`).
+
+### Auditoria (`modules/audit`) — `ADMIN` e `SUPER_ADMIN`, somente leitura
+- Tabela `AuditLog` só de inclusão, **sem FKs**: o histórico sobrevive à exclusão de usuários e registros. Não existe endpoint
+  para editar ou apagar; `GET /audit?page&pageSize&q&entity&action&actorId&residentId&success&from&to` (mais recente primeiro).
+- Registro por decorator: `@Audit({ action, entity, label, residentId, details })` no handler do controller; o
+  `AuditInterceptor` (global, `APP_INTERCEPTOR`) grava **depois** do sucesso, com o ator vindo do token (`req.user`).
+  Cobre residentes, prescrições, equipe, administradores, `dose.confirm|skip`, `auth.logout` e `auth.password_change`.
+- `auth.login` (pública) usa `recordFailures`: grava também 401/429, com o e-mail tentado (ator desconhecido).
+- `dose.reopen` é gravado no `DosesService` (não pelo decorator) porque "Desfazer" apaga quem registrou: o log guarda o
+  estado anterior (`previousStatus`, `previousAdministeredBy`, `previousAdministeredAt`, `previousSkipReason`).
+- **Minimização (LGPD):** `details` guarda só nomes de campos alterados, status e motivos de não administração. Nunca senhas,
+  nem valores de campos clínicos (alergias, observações), nem o texto livre da observação da dose (só `hasNote`).
+- `AuditService.record` nunca lança: falha ao gravar a trilha é logada e não desfaz a ação do usuário.
+- **Exportação CSV:** `GET /audit/export` aceita os mesmos filtros da listagem, devolve até os 10.000 registros mais recentes
+  (`X-Export-Truncated: true` se houver mais), separador `;` com BOM (abre certo no Excel brasileiro) e neutraliza fórmulas
+  (`=`, `+`, `-`, `@` ganham `'`). A própria exportação é auditada (`audit.export`, com os filtros usados).
+- Retenção: sem expurgo automático (decisão pendente com o cliente). Leituras (GET) não são auditadas.
 
 ### Relatórios (`modules/reports`) — leitura, requer login
 - `GET /reports/dashboard` — KPIs do dia (doses confirmadas/programadas/pendentes hoje,
@@ -103,13 +140,11 @@ padrão Controller → Service → Repository (quando há acesso a dados mais el
   delta vs. período anterior), série diária de adesão, breakdown por residente (programadas,
   confirmadas, puladas, atrasadas, taxa), média de atraso em minutos. Toda a lógica de cálculo
   vive em `reports.service.ts` (sem tabelas agregadas — calcula on-the-fly a partir de
-  `DoseEvent`). **Ambos são cacheados no Redis**: `reports:dashboard` (30s) e
-  `reports:summary:<period>:<residentId>:<drug>` (60s; `period` normalizado para 7/30/month e
-  filtros acima de 64/100 caracteres não são cacheados). Invalidados por writes de resident e
-  prescription.
+  `DoseEvent`). Sem cache; `period` desconhecido vira 7 dias.
 
 ## Banco de dados (`prisma/schema.prisma`)
 
+- `AuditLog`: trilha de auditoria (ver seção Auditoria).
 Entidades: `User` (1:1 `Profile`), `Resident` (1:N `Prescription`, 1:N `DoseEvent`),
 `Prescription` (1:N `DoseEvent`), `DoseEvent`, `Professional` (independente, sem relação com
 User/Resident ainda). Migrations em `prisma/migrations/`. Seed em `prisma/seed.ts` cria:
@@ -130,28 +165,18 @@ Dump de referência do banco em `db-dump/meditrack_postgres.sql` (ver `db-dump/R
 - Front-end consome via mesma origem em `/api` (proxy), evitando CORS em produção — ver README
   raiz do monorepo.
 
-## Redis (`src/infra/redis`, `src/infra/cache`)
+## Limites e estado em memória
 
-- `RedisService` (conexão ioredis) e `CacheService` (módulo global `CacheModule`): `getOrSet`,
-  `del`, `delByPrefix` (SCAN), `incr`, flags com TTL. **Qualquer falha do Redis vira cache miss**
-  (a API nunca cai por causa do cache). Sem `REDIS_URL` o cache/rate limit ficam desligados.
-- Chaves e TTLs centralizados em `src/infra/cache/cache-keys.ts`; prefixo real `meditrack:v1:`.
-- **Cache-aside nos services** (invalidação explícita após cada escrita; chaves em `cache-keys.ts`):
-  - `residents`: só a query pesada de `findAll` (`residents:stats`, 120s) é cacheada; campos que
-    dependem da hora (`nextDose`) são derivados a cada request. `findOne` 5 min.
-  - `prescriptions` (lista/item, 2 min), `professionals` (5 min), `users/me` e lista de admins (60s).
-  - Escrita em resident invalida também prescriptions e `reports:*` (nome embutido, `Cascade`);
-    escrita em prescription invalida `residents:stats` e `reports:*`.
-  - **Se criar endpoint que escreva `DoseEvent`**, invalide `residents:stats` e `reports:*`
-    (`CachePrefix.reports`) — hoje o cache de relatórios só é invalidado por writes de
-    resident/prescription e pelo TTL.
-- **Rate limit global** (`@nestjs/throttler` + `RedisThrottlerStorage`, script Lua atômico, fallback
-  em memória se o Redis falhar): padrão 100 req/60s por IP+rota (`THROTTLE_LIMIT`,
-  `THROTTLE_TTL_SECONDS`). Atrás de proxy defina `TRUST_PROXY` (nº de hops; ex.: 2 = Worker +
-  load balancer) para que o IP seja o do cliente — sem isso todos compartilham o IP do proxy e o
-  limite. Não defina se a API for acessada direto (X-Forwarded-For seria forjável).
-  O Worker do dash repassa `cf-connecting-ip` como `X-Forwarded-For`.
-- Specs unitários usam `FakeRedis` (`src/infra/cache/fake-redis.ts`); e2e usam Redis real.
+- **Sem cache:** a API não usa Redis nem cache de consultas; tudo é lido do PostgreSQL.
+- **Rate limit global** (`@nestjs/throttler`, armazenamento em memória): padrão 100 req/60s por IP+rota
+  (`THROTTLE_LIMIT`, `THROTTLE_TTL_SECONDS`). Atrás de proxy defina `TRUST_PROXY` (nº de hops; Render = 1)
+  para que o IP seja o do cliente. Não defina se a API for acessada direto (X-Forwarded-For seria forjável).
+- **Bloqueio de login** (5 falhas/15 min por IP+e-mail) e `lastAccess` (gravado no máximo 1x/min por
+  usuário) também vivem na memória do processo. Se a API for escalada para várias instâncias, esses
+  contadores deixam de ser compartilhados: mover para o Postgres ou um store compartilhado.
+- **Listas paginadas** (`/residents`, `/prescriptions`, `/professionals`): `?page=&pageSize=&q=` (+ `status`
+  ou `group`), resposta `{ items, total, page, pageSize, pageCount, stats }`. `GET /residents/options` e
+  `GET /prescriptions/drugs` devolvem listas leves para selects e filtros.
 
 ## Convenções ao mexer no código
 

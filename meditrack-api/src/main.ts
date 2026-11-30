@@ -14,7 +14,10 @@ async function bootstrap() {
   // (X-Forwarded-For would be spoofable).
   const trustProxy = process.env.TRUST_PROXY;
   if (trustProxy) {
-    app.set('trust proxy', /^\d+$/.test(trustProxy) ? Number(trustProxy) : trustProxy);
+    app.set(
+      'trust proxy',
+      /^\d+$/.test(trustProxy) ? Number(trustProxy) : trustProxy,
+    );
   }
 
   // CORS_ORIGIN accepts a comma-separated allow-list; falls back to reflecting

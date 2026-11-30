@@ -1,0 +1,70 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  api:
+    name: API (lint, unit, e2e, build)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: meditrack-api
+    services:
+      postgres:
+        image: postgres:15
+        env:
+          POSTGRES_USER: meditrack
+          POSTGRES_PASSWORD: meditrack
+          POSTGRES_DB: meditrack_test
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U meditrack -d meditrack_test"
+          --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      DATABASE_URL: postgresql://meditrack:meditrack@localhost:5432/meditrack_test?schema=public
+      JWT_SECRET: ci-only-secret
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+          cache-dependency-path: meditrack-api/package-lock.json
+      - run: npm ci
+      - run: npx prisma generate
+      - name: Lint
+        run: npx eslint "{src,test}/**/*.ts"
+      - name: Unit tests
+        run: npm test
+      - name: Apply migrations
+        run: npx prisma migrate deploy
+      - name: E2E tests (PostgreSQL)
+        run: npm run test:e2e
+      - name: Build
+        run: npm run build
+
+  dash:
+    name: Dashboard (lint, typecheck, test, build)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: meditrack-dash
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: meditrack-dash/package-lock.json
+      - run: npm ci
+      - run: npm run lint
+      - run: npm run typecheck
+      - run: npm test
+      - run: npm run build

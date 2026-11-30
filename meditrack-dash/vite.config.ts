@@ -1,14 +1,9 @@
 import { defineConfig } from "@lovable.dev/vite-tanstack-config";
 
-// The custom "server" entry (src/server.ts) is a Cloudflare Workers fetch
-// handler (env-bound /api proxy) used for the Cloudflare deploy target.
-// On Vercel we let TanStack Start use its own default server entry instead,
-// since Vercel's Build Output detection expects that shape.
-const isVercel = !!process.env.VERCEL;
-
+// Production target: Cloudflare Workers. The custom "server" entry (src/server.ts) is a
+// Workers fetch handler that proxies /api/* to the API (API_URL var in wrangler.jsonc).
 export default defineConfig({
-  cloudflare: isVercel ? false : undefined,
-  tanstackStart: isVercel ? {} : {
+  tanstackStart: {
     server: { entry: "server" },
   },
   vite: {

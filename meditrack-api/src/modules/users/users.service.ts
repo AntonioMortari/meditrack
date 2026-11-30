@@ -1,25 +1,42 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
+import {
+  BadRequestException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
+import * as bcrypt from 'bcrypt';
 import { UsersRepository } from './repositories/users.repository';
-import { CacheService } from '../../infra/cache/cache.service';
-import { CacheKeys, CacheTtl } from '../../infra/cache/cache-keys';
+import { ChangePasswordDto } from './dto/change-password.dto';
 
 @Injectable()
 export class UsersService {
-  constructor(
-    private readonly usersRepository: UsersRepository,
-    private readonly cache: CacheService,
-  ) {}
+  constructor(private readonly usersRepository: UsersRepository) {}
 
   async getProfile(userId: string) {
-    const profile = await this.cache.getOrSet(CacheKeys.usersMe(userId), CacheTtl.user, async () => {
-      const user = await this.usersRepository.findById(userId);
-      if (!user) return null;
-      const { password, ...result } = user;
-      return result;
-    });
-    if (!profile) {
+    const user = await this.usersRepository.findById(userId);
+    if (!user) {
       throw new NotFoundException('User not found');
     }
-    return profile;
+    const { password, ...result } = user;
+    return result;
+  }
+
+  async changePassword(userId: string, dto: ChangePasswordDto) {
+    const user = await this.usersRepository.findById(userId);
+    if (!user) throw new NotFoundException('User not found');
+
+    if (!(await bcrypt.compare(dto.currentPassword, user.password))) {
+      throw new BadRequestException('A senha atual está incorreta.');
+    }
+    if (dto.newPassword === dto.currentPassword) {
+      throw new BadRequestException(
+        'A nova senha deve ser diferente da atual.',
+      );
+    }
+
+    await this.usersRepository.update(userId, {
+      password: await bcrypt.hash(dto.newPassword, 10),
+      mustChangePassword: false,
+    });
+    return { success: true };
   }
 }

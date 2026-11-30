@@ -17,33 +17,16 @@ services:
       timeout: 5s
       retries: 5
 
-  redis:
-    image: redis:7-alpine
-    restart: always
-    command: ["redis-server", "--appendonly", "yes", "--maxmemory", "128mb", "--maxmemory-policy", "allkeys-lru"]
-    ports:
-      - "6379:6379"
-    volumes:
-      - redisdata:/data
-    healthcheck:
-      test: ["CMD", "redis-cli", "ping"]
-      interval: 5s
-      timeout: 3s
-      retries: 10
-
   api:
     build: .
     restart: always
     depends_on:
       db:
         condition: service_healthy
-      redis:
-        condition: service_healthy
     environment:
       # Inside the compose network the DB is reachable at db:5432
       DATABASE_URL: "postgresql://meditrack:meditrackpassword@db:5432/meditrack_db?schema=public"
       JWT_SECRET: "dev_only_change_me_2b7c1f9a4e8d6031a5c2f7e90b4d8a16"
-      REDIS_URL: "redis://redis:6379"
       PORT: "3000"
       SEED_ON_START: "true"
       CORS_ORIGIN: ""
@@ -52,4 +35,3 @@ services:
 
 volumes:
   pgdata:
-  redisdata:

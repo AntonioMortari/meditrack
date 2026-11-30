@@ -18,9 +18,12 @@ model User {
   password   String
   role       Role     @default(USER)
   lastAccess DateTime @default(now())
+  /// Set when an admin created or reset the password: the user must choose their own on first access.
+  mustChangePassword Boolean @default(false)
   createdAt  DateTime @default(now())
   updatedAt  DateTime @updatedAt
   profile    Profile?
+  administeredDoses DoseEvent[]
 }
 
 model Profile {
@@ -39,6 +42,13 @@ model Resident {
   condition String?
   room      String
   age       Int
+  birthDate DateTime?
+  gender    String?
+  allergies String?
+  caregiver String?
+  emergencyContact String?
+  emergencyPhone   String?
+  notes     String?
   status    String   @default("Em dia")
   avatarCls String?
   createdAt DateTime @default(now())
@@ -70,12 +80,22 @@ model DoseEvent {
   scheduledFor   DateTime
   status         String    @default("pending")
   administeredAt DateTime?
+  /// Who gave (or skipped) the dose.
+  administeredById String?
+  administeredBy   User?     @relation(fields: [administeredById], references: [id], onDelete: SetNull)
+  note           String?
+  /// Required when status = skipped (e.g. resident refused, vomiting).
+  skipReason     String?
+  /// Set when an admin reopens a registered dose: the automatic closing never touches it again.
+  reopenedAt     DateTime?
   prescriptionId String
   prescription   Prescription @relation(fields: [prescriptionId], references: [id], onDelete: Cascade)
   residentId     String
   resident       Resident  @relation(fields: [residentId], references: [id], onDelete: Cascade)
   createdAt      DateTime  @default(now())
 
+  // One dose per prescription and time: makes generation idempotent.
+  @@unique([prescriptionId, scheduledFor])
   @@index([residentId])
   @@index([prescriptionId])
   @@index([scheduledFor])
@@ -96,3 +116,36 @@ model Professional {
 }
 
 
+
+// Logout denylist (replaces the former Redis TTL keys). Rows are purged after expiresAt.
+model RevokedToken {
+  jti       String   @id
+  expiresAt DateTime
+
+  @@index([expiresAt])
+}
+
+// Append-only audit trail (who did what, when). No FKs on purpose: history must outlive the users and
+// records it refers to. `details` never holds passwords or clinical values, only field names and status changes.
+model AuditLog {
+  id          String   @id @default(uuid())
+  createdAt   DateTime @default(now())
+  actorId     String?
+  actorEmail  String?
+  actorName   String?
+  actorRole   String?
+  action      String
+  entity      String
+  entityId    String?
+  entityLabel String?
+  residentId  String?
+  success     Boolean  @default(true)
+  ip          String?
+  details     Json?
+
+  @@index([createdAt])
+  @@index([actorId, createdAt])
+  @@index([residentId, createdAt])
+  @@index([entity, entityId])
+  @@index([action, createdAt])
+}

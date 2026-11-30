@@ -3,8 +3,9 @@ import { useState } from "react";
 import { toast } from "sonner";
 import { AdminShell } from "@/components/AdminShell";
 import { ResidentForm, emptyResident, type ResidentFormValues } from "@/components/ResidentForm";
-import { createResident } from "@/lib/api";
-import { mapResidentFormToApi } from "@/lib/resident-mapper";
+import { RequireAction } from "@/components/RequireAction";
+import { useResidentMutations } from "@/lib/queries";
+import { initialsOf, mapResidentFormToApi } from "@/lib/resident-mapper";
 
 export const Route = createFileRoute("/residentes/new")({
   head: () => ({
@@ -19,39 +20,32 @@ export const Route = createFileRoute("/residentes/new")({
 function NewResidentPage() {
   const navigate = useNavigate();
   const [values, setValues] = useState<ResidentFormValues>(emptyResident);
-  const [loading, setLoading] = useState(false);
-
-  const initials = values.name
-    .trim()
-    .split(/\s+/)
-    .filter(Boolean)
-    .slice(0, 2)
-    .map((p) => p[0]?.toUpperCase() ?? "")
-    .join("");
+  const { create } = useResidentMutations();
+  const initials = initialsOf(values.name);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    setLoading(true);
     try {
-      await createResident(mapResidentFormToApi(values, initials));
+      await create.mutateAsync(mapResidentFormToApi(values, initials));
       toast.success("Residente cadastrado com sucesso!");
       navigate({ to: "/residentes" });
-    } catch (err: any) {
-      toast.error(err.message || "Falha ao cadastrar residente");
-      setLoading(false);
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Falha ao cadastrar residente");
     }
   };
 
   return (
-    <AdminShell title="Residentes" subtitle="Cadastro de novo residente">
-      <ResidentForm
-        mode="create"
-        values={values}
-        onChange={setValues}
-        onSubmit={handleSubmit}
-        initials={initials}
-        loading={loading}
-      />
-    </AdminShell>
+    <RequireAction action="resident:write">
+      <AdminShell title="Residentes" subtitle="Cadastro de novo residente">
+        <ResidentForm
+          mode="create"
+          values={values}
+          onChange={setValues}
+          onSubmit={handleSubmit}
+          initials={initials}
+          loading={create.isPending}
+        />
+      </AdminShell>
+    </RequireAction>
   );
 }

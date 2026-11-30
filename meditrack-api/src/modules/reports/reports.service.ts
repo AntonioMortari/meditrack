@@ -1,7 +1,12 @@
 import { Injectable } from '@nestjs/common';
 import { PrismaService } from '../../infra/database/prisma.service';
-import { CacheService } from '../../infra/cache/cache.service';
-import { CacheKeys, CacheTtl } from '../../infra/cache/cache-keys';
+import { isOverdue } from '../doses/dose-rules';
+import {
+  APP_TIMEZONE,
+  dayRange,
+  zonedDateString,
+  zonedTimeToUtc,
+} from '../../shared/time';
 
 const DAY_LABELS = ['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb'];
 
@@ -24,10 +29,7 @@ type SummaryFilters = {
 
 @Injectable()
 export class ReportsService {
-  constructor(
-    private prisma: PrismaService,
-    private cache: CacheService,
-  ) {}
+  constructor(private prisma: PrismaService) {}
 
   private periodToDays(period?: string): number {
     if (period === '30') return 30;
@@ -35,35 +37,20 @@ export class ReportsService {
     return 7;
   }
 
-  // Oversized user-supplied filters bypass the cache to keep key cardinality bounded.
   async summary(filters: SummaryFilters) {
-    const period = ['30', 'month'].includes(filters.period ?? '') ? filters.period! : '7';
-    const residentId = filters.residentId || 'all';
-    const drug = filters.drug || 'all';
-
-    if (residentId.length > 64 || drug.length > 100) {
-      return this.computeSummary(filters);
-    }
-    const key = CacheKeys.reportsSummary(
-      period,
-      encodeURIComponent(residentId),
-      encodeURIComponent(drug),
-    );
-    return (await this.cache.getOrSet(key, CacheTtl.reportsSummary, () =>
-      this.computeSummary(filters),
-    ))!;
+    return this.computeSummary(filters);
   }
 
   async dashboard() {
-    return (await this.cache.getOrSet(CacheKeys.reportsDashboard, CacheTtl.reportsDashboard, () =>
-      this.computeDashboard(),
-    ))!;
+    return this.computeDashboard();
   }
 
   private async computeSummary(filters: SummaryFilters) {
     const days = this.periodToDays(filters.period);
     const now = new Date();
-    const periodStart = startOfDay(new Date(now.getTime() - (days - 1) * 86400000));
+    const periodStart = startOfDay(
+      new Date(now.getTime() - (days - 1) * 86400000),
+    );
 
     const where: any = {
       scheduledFor: { gte: periodStart },
@@ -78,7 +65,9 @@ export class ReportsService {
     const events = await this.prisma.doseEvent.findMany({
       where,
       include: {
-        resident: { select: { id: true, name: true, initials: true, room: true } },
+        resident: {
+          select: { id: true, name: true, initials: true, room: true },
+        },
       },
     });
 
@@ -89,19 +78,28 @@ export class ReportsService {
     const programmed = due.length;
 
     // Previous period (same length) for delta
-    const prevStart = startOfDay(new Date(periodStart.getTime() - days * 86400000));
+    const prevStart = startOfDay(
+      new Date(periodStart.getTime() - days * 86400000),
+    );
     const prevWhere: any = {
       scheduledFor: { gte: prevStart, lt: periodStart },
       status: { not: 'pending' },
     };
     if (where.residentId) prevWhere.residentId = where.residentId;
     if (where.prescription) prevWhere.prescription = where.prescription;
-    const prevEvents = await this.prisma.doseEvent.findMany({ where: prevWhere });
-    const prevConfirmed = prevEvents.filter((e) => e.status === 'confirmed').length;
+    const prevEvents = await this.prisma.doseEvent.findMany({
+      where: prevWhere,
+    });
+    const prevConfirmed = prevEvents.filter(
+      (e) => e.status === 'confirmed',
+    ).length;
     const prevRate = rate(prevConfirmed, prevEvents.length);
     const currentRate = rate(confirmed, programmed);
 
-    const dailyMap = new Map<string, { confirmed: number; total: number; date: Date }>();
+    const dailyMap = new Map<
+      string,
+      { confirmed: number; total: number; date: Date }
+    >();
     for (let i = 0; i < days; i++) {
       const d = startOfDay(new Date(periodStart.getTime() + i * 86400000));
       dailyMap.set(d.toISOString(), { confirmed: 0, total: 0, date: d });
@@ -158,7 +156,9 @@ export class ReportsService {
       .sort((a, b) => a.rate - b.rate);
 
     // Average late minutes (rough): difference between administeredAt and scheduledFor for late events
-    const lateEvents = due.filter((e) => e.status === 'late' && e.administeredAt);
+    const lateEvents = due.filter(
+      (e) => e.status === 'late' && e.administeredAt,
+    );
     let avgLateMin = 0;
     if (lateEvents.length) {
       const totalMin = lateEvents.reduce(
@@ -195,31 +195,47 @@ export class ReportsService {
 
   private async computeDashboard() {
     const now = new Date();
-    const todayStart = startOfDay(now);
-    const todayEnd = new Date(todayStart.getTime() + 86400000);
-    const monthStart = new Date(now.getFullYear(), now.getMonth(), 1);
+    const todayStr = zonedDateString(now);
+    const { start: todayStart, end: todayEnd } = dayRange(todayStr);
+    const monthStart = zonedTimeToUtc(`${todayStr.slice(0, 7)}-01`);
 
     const todayEvents = await this.prisma.doseEvent.findMany({
       where: { scheduledFor: { gte: todayStart, lt: todayEnd } },
       include: {
-        resident: { select: { id: true, name: true, initials: true, room: true } },
+        resident: {
+          select: { id: true, name: true, initials: true, room: true },
+        },
         prescription: { select: { drug: true } },
       },
       orderBy: { scheduledFor: 'desc' },
     });
 
-    const confirmedToday = todayEvents.filter((e) => e.status === 'confirmed').length;
+    const confirmedToday = todayEvents.filter(
+      (e) => e.status === 'confirmed',
+    ).length;
     const programmedToday = todayEvents.length;
-    const pendingToday = todayEvents.filter((e) => e.status === 'pending').length;
-    const lateToday = todayEvents.filter((e) => e.status === 'late').length;
+    const pendingToday = todayEvents.filter(
+      (e) => e.status === 'pending',
+    ).length;
+    const overdue = (e: { status: string; scheduledFor: Date }) =>
+      isOverdue(e.status, e.scheduledFor, now);
     const lateResidentIds = new Set(
-      todayEvents.filter((e) => e.status === 'late' || e.status === 'skipped').map((e) => e.residentId),
+      todayEvents
+        .filter(
+          (e) => e.status === 'late' || e.status === 'skipped' || overdue(e),
+        )
+        .map((e) => e.residentId),
     );
 
     const monthEvents = await this.prisma.doseEvent.findMany({
-      where: { scheduledFor: { gte: monthStart, lt: todayEnd }, status: { not: 'pending' } },
+      where: {
+        scheduledFor: { gte: monthStart, lt: todayEnd },
+        status: { not: 'pending' },
+      },
     });
-    const monthConfirmed = monthEvents.filter((e) => e.status === 'confirmed').length;
+    const monthConfirmed = monthEvents.filter(
+      (e) => e.status === 'confirmed',
+    ).length;
     const monthAdherence = rate(monthConfirmed, monthEvents.length);
 
     const statusLabel: Record<string, { label: string; status: string }> = {
@@ -230,10 +246,13 @@ export class ReportsService {
     };
 
     const events = todayEvents.slice(0, 8).map((e) => {
-      const s = statusLabel[e.status] ?? { label: e.status, status: 'pending' };
+      const s = overdue(e)
+        ? { label: 'Atrasada', status: 'late' }
+        : (statusLabel[e.status] ?? { label: e.status, status: 'pending' });
       const time = new Date(e.scheduledFor).toLocaleTimeString('pt-BR', {
         hour: '2-digit',
         minute: '2-digit',
+        timeZone: APP_TIMEZONE,
       });
       return {
         id: e.id,
@@ -246,7 +265,9 @@ export class ReportsService {
     });
 
     const alerts = todayEvents
-      .filter((e) => e.status === 'late' || e.status === 'skipped' || e.status === 'pending')
+      .filter(
+        (e) => e.status === 'late' || e.status === 'skipped' || overdue(e),
+      )
       .slice(0, 5)
       .map((e) => ({
         id: e.id,
@@ -256,8 +277,8 @@ export class ReportsService {
             ? `Dose de ${e.prescription.drug} administrada com atraso (Q. ${e.resident.room})`
             : e.status === 'skipped'
               ? `Dose de ${e.prescription.drug} não confirmada (Q. ${e.resident.room})`
-              : `Dose de ${e.prescription.drug} pendente (Q. ${e.resident.room})`,
-        urgent: e.status === 'late' || e.status === 'skipped',
+              : `Dose de ${e.prescription.drug} em atraso, ainda não registrada (Q. ${e.resident.room})`,
+        urgent: true,
       }));
 
     return {

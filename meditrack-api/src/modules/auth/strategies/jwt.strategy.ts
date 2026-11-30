@@ -3,9 +3,8 @@ import { PassportStrategy } from '@nestjs/passport';
 import { ExtractJwt, Strategy } from 'passport-jwt';
 import { ConfigService } from '@nestjs/config';
 import { PrismaService } from '../../../infra/database/prisma.service';
-import { CacheService } from '../../../infra/cache/cache.service';
-import { CacheKeys, CacheTtl } from '../../../infra/cache/cache-keys';
 import { LastAccessService } from '../last-access.service';
+import { TokenRevocationService } from '../token-revocation.service';
 
 interface JwtPayload {
   sub: string;
@@ -19,7 +18,7 @@ export class JwtStrategy extends PassportStrategy(Strategy) {
   constructor(
     configService: ConfigService,
     private readonly prisma: PrismaService,
-    private readonly cache: CacheService,
+    private readonly tokenRevocation: TokenRevocationService,
     private readonly lastAccess: LastAccessService,
   ) {
     super({
@@ -30,16 +29,17 @@ export class JwtStrategy extends PassportStrategy(Strategy) {
   }
 
   async validate(payload: JwtPayload) {
-    if (payload.jti && (await this.cache.hasFlag(`revoked:${payload.jti}`))) {
+    if (payload.jti && (await this.tokenRevocation.isRevoked(payload.jti))) {
       throw new UnauthorizedException('Token revoked');
     }
 
-    const user = await this.cache.getOrSet(CacheKeys.user(payload.sub), CacheTtl.user, async () => {
-      const found = await this.prisma.user.findUnique({ where: { id: payload.sub } });
-      if (!found) return null;
-      const { password: _password, ...safe } = found;
-      return safe;
+    const found = await this.prisma.user.findUnique({
+      where: { id: payload.sub },
+      include: { profile: { select: { name: true } } },
     });
+    const user = found
+      ? (({ password: _password, ...safe }) => safe)(found)
+      : null;
 
     if (!user) {
       throw new UnauthorizedException();

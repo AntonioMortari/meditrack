@@ -1,4 +1,14 @@
-import { Controller, Post, Body, UseGuards, Patch, Param, Delete, Get } from '@nestjs/common';
+import { Audit } from '../audit/audit.decorator';
+import {
+  Controller,
+  Post,
+  Body,
+  UseGuards,
+  Patch,
+  Param,
+  Delete,
+  Get,
+} from '@nestjs/common';
 import { AdminService } from './admin.service';
 import { CreateAdminDto } from './dto/create-admin.dto';
 import { UpdateAdminDto } from './dto/update-admin.dto';
@@ -24,18 +34,32 @@ export class AdminController {
   }
 
   @Roles('SUPER_ADMIN')
+  @Audit({
+    action: 'admin.create',
+    entity: 'Admin',
+    label: (r) => r?.profile?.name ?? r?.email,
+  })
   @Post('register')
   async register(@Body() createAdminDto: CreateAdminDto) {
     return this.adminService.createAdmin(createAdminDto);
   }
 
   @Roles('SUPER_ADMIN')
+  @Audit({
+    action: 'admin.update',
+    entity: 'Admin',
+    label: (r) => r?.profile?.name ?? r?.email,
+  })
   @Patch(':id')
-  async update(@Param('id') id: string, @Body() updateAdminDto: UpdateAdminDto) {
+  async update(
+    @Param('id') id: string,
+    @Body() updateAdminDto: UpdateAdminDto,
+  ) {
     return this.adminService.update(id, updateAdminDto);
   }
 
   @Roles('SUPER_ADMIN')
+  @Audit({ action: 'admin.delete', entity: 'Admin' })
   @Delete(':id')
   async remove(@Param('id') id: string) {
     return this.adminService.remove(id);

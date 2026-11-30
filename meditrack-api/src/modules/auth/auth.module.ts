@@ -7,6 +7,8 @@ import { AuthController } from './auth.controller';
 import { UsersModule } from '../users/users.module';
 import { JwtStrategy } from './strategies/jwt.strategy';
 import { LastAccessService } from './last-access.service';
+import { LoginAttemptsService } from './login-attempts.service';
+import { TokenRevocationService } from './token-revocation.service';
 
 @Module({
   imports: [
@@ -14,7 +16,7 @@ import { LastAccessService } from './last-access.service';
     PassportModule,
     JwtModule.registerAsync({
       imports: [ConfigModule],
-      useFactory: async (configService: ConfigService) => ({
+      useFactory: (configService: ConfigService) => ({
         secret: configService.getOrThrow<string>('JWT_SECRET'),
         signOptions: { expiresIn: '1d' },
       }),
@@ -22,7 +24,13 @@ import { LastAccessService } from './last-access.service';
     }),
   ],
   controllers: [AuthController],
-  providers: [AuthService, JwtStrategy, LastAccessService],
+  providers: [
+    AuthService,
+    JwtStrategy,
+    LastAccessService,
+    LoginAttemptsService,
+    TokenRevocationService,
+  ],
   exports: [AuthService],
 })
 export class AuthModule {}
