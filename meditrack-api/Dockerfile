@@ -29,7 +29,6 @@ COPY --from=builder /app/package.json ./package.json
 COPY --from=builder /app/prisma ./prisma
 COPY --from=builder /app/prisma.config.ts ./prisma.config.ts
 COPY --from=builder /app/tsconfig.json ./tsconfig.json
-COPY --from=builder /app/scripts ./scripts
 # The seed (ts-node) imports the shared time helpers from source.
 COPY --from=builder /app/src/shared/time.ts ./src/shared/time.ts
 
