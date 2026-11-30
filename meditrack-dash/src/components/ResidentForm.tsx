@@ -243,7 +243,10 @@ export function ResidentForm({
           disabled={loading}
           className="inline-flex items-center justify-center gap-2 rounded-xl bg-primary px-5 py-2.5 text-sm font-semibold text-primary-foreground hover:bg-primary/90 transition disabled:opacity-70"
         >
-          <span className={`material-symbols-outlined ${loading ? "animate-spin" : ""}`} style={{ fontSize: 18 }}>
+          <span
+            className={`material-symbols-outlined ${loading ? "animate-spin" : ""}`}
+            style={{ fontSize: 18 }}
+          >
             {loading ? "progress_activity" : mode === "create" ? "person_add" : "save"}
           </span>
           {mode === "create" ? "Cadastrar residente" : "Salvar alterações"}
@@ -253,15 +256,7 @@ export function ResidentForm({
   );
 }
 
-function Field({
-  label,
-  icon,
-  children,
-}: {
-  label: string;
-  icon: string;
-  children: ReactNode;
-}) {
+function Field({ label, icon, children }: { label: string; icon: string; children: ReactNode }) {
   return (
     <label className="block">
       <span className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">

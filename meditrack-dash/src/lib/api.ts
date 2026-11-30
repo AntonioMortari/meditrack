@@ -1,270 +1,149 @@
-import { getToken, setToken } from './auth';
+import { logout, setToken } from "./auth";
+import { request } from "./http";
+import type {
+  AuditEntry,
+  AuditParams,
+  Admin,
+  AdminInput,
+  CurrentUser,
+  DashboardSummary,
+  Dose,
+  DosesParams,
+  DosesResponse,
+  Paginated,
+  Prescription,
+  PrescriptionInput,
+  PrescriptionsParams,
+  PrescriptionsStats,
+  Professional,
+  ProfessionalInput,
+  ProfessionalsParams,
+  ProfessionalsStats,
+  ReportsSummary,
+  Resident,
+  ResidentInput,
+  ResidentListItem,
+  ResidentsParams,
+  ResidentsStats,
+} from "./types";
 
-const BASE_URL = import.meta.env.VITE_API_URL ?? 'http://localhost:3000';
+export type * from "./types";
+export { ApiError } from "./http";
 
-function getAuthHeader(): Record<string, string> {
-  const token = getToken();
-  return token ? { Authorization: `Bearer ${token}` } : {};
-}
-
+// ---- Auth ----
 export async function login(email: string, password: string) {
-  const res = await fetch(`${BASE_URL}/auth/login`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ email, password }),
+  const data = await request<{ access_token: string }>("/auth/login", {
+    method: "POST",
+    body: { email, password },
+    skipAuthRedirect: true,
   });
-  if (!res.ok) throw new Error('E-mail ou senha inválidos');
-  const data = await res.json();
   setToken(data.access_token);
   return data;
 }
 
-export type CurrentUser = {
-  id: string;
-  email: string;
-  role: 'USER' | 'ADMIN' | 'SUPER_ADMIN';
-  profile?: { name: string; initials: string; avatarCls?: string | null } | null;
-};
-
-export async function getMe(): Promise<CurrentUser> {
-  const res = await fetch(`${BASE_URL}/users/me`, {
-    headers: { ...getAuthHeader() },
-  });
-  if (!res.ok) throw new Error('Falha ao carregar usuário');
-  return res.json();
+/** Revokes the token on the server (best effort) and always clears it locally. */
+export async function signOut() {
+  try {
+    await request<unknown>("/auth/logout", { method: "POST", skipAuthRedirect: true });
+  } catch {
+    // The token is dropped locally either way; an expired token is already invalid server-side.
+  } finally {
+    logout();
+  }
 }
 
-export async function getAdmins() {
-  const res = await fetch(`${BASE_URL}/admin`, {
-    headers: { ...getAuthHeader() },
+export const changePassword = (currentPassword: string, newPassword: string) =>
+  request<{ success: boolean }>("/users/me/password", {
+    method: "PATCH",
+    body: { currentPassword, newPassword },
   });
-  if (!res.ok) throw new Error('Falha ao buscar administradores');
-  return res.json();
-}
 
-export async function getAdmin(id: string) {
-  const res = await fetch(`${BASE_URL}/admin/${id}`, {
-    headers: { ...getAuthHeader() },
+export const getMe = () => request<CurrentUser>("/users/me");
+
+// ---- Admins ----
+export const getAdmins = () => request<Admin[]>("/admin");
+export const getAdmin = (id: string) => request<Admin>(`/admin/${id}`);
+export const createAdmin = (data: AdminInput) =>
+  request<Admin>("/admin/register", { method: "POST", body: data });
+export const updateAdmin = (id: string, data: Partial<AdminInput>) =>
+  request<Admin>(`/admin/${id}`, { method: "PATCH", body: data });
+export const deleteAdmin = (id: string) =>
+  request<{ success: boolean }>(`/admin/${id}`, { method: "DELETE" });
+
+// ---- Residents ----
+export const getResidents = (params: ResidentsParams = {}) =>
+  request<Paginated<ResidentListItem, ResidentsStats>>("/residents", { query: params });
+export const getResidentOptions = () =>
+  request<{ id: string; name: string }[]>("/residents/options");
+export const getResident = (id: string) => request<Resident>(`/residents/${id}`);
+export const createResident = (data: ResidentInput) =>
+  request<Resident>("/residents", { method: "POST", body: data });
+export const updateResident = (id: string, data: ResidentInput) =>
+  request<Resident>(`/residents/${id}`, { method: "PUT", body: data });
+export const deleteResident = (id: string) =>
+  request<Resident>(`/residents/${id}`, { method: "DELETE" });
+
+// ---- Prescriptions ----
+export const getPrescriptions = (params: PrescriptionsParams = {}) =>
+  request<Paginated<Prescription, PrescriptionsStats>>("/prescriptions", { query: params });
+export const getDrugs = () => request<string[]>("/prescriptions/drugs");
+export const createPrescription = (data: PrescriptionInput) =>
+  request<Prescription>("/prescriptions", { method: "POST", body: data });
+export const updatePrescription = (id: string, data: Partial<PrescriptionInput>) =>
+  request<Prescription>(`/prescriptions/${id}`, { method: "PATCH", body: data });
+export const deletePrescription = (id: string) =>
+  request<Prescription>(`/prescriptions/${id}`, { method: "DELETE" });
+
+// ---- Professionals ----
+export const getProfessionals = (params: ProfessionalsParams = {}) =>
+  request<Paginated<Professional, ProfessionalsStats>>("/professionals", { query: params });
+export const getProfessional = (id: string) => request<Professional>(`/professionals/${id}`);
+export const createProfessional = (data: Partial<ProfessionalInput>) =>
+  request<Professional>("/professionals", { method: "POST", body: data });
+export const updateProfessional = (id: string, data: Partial<ProfessionalInput>) =>
+  request<Professional>(`/professionals/${id}`, { method: "PUT", body: data });
+export const deleteProfessional = (id: string) =>
+  request<Professional>(`/professionals/${id}`, { method: "DELETE" });
+
+// ---- Doses ----
+export const getDoses = (params: DosesParams = {}) =>
+  request<DosesResponse>("/doses", { query: params });
+export const confirmDose = (id: string, note?: string) =>
+  request<Dose>(`/doses/${id}/confirm`, { method: "PATCH", body: { note } });
+export const skipDose = (id: string, reason: string, note?: string) =>
+  request<Dose>(`/doses/${id}/skip`, { method: "PATCH", body: { reason, note } });
+export const reopenDose = (id: string) => request<Dose>(`/doses/${id}/reopen`, { method: "PATCH" });
+
+// ---- Audit ----
+export const getAudit = (params: AuditParams = {}) =>
+  request<Paginated<AuditEntry>>("/audit", { query: params });
+
+export const exportAudit = (params: AuditParams = {}) =>
+  request<string>("/audit/export", {
+    query: { ...params, page: undefined, pageSize: undefined },
+    responseType: "text",
   });
-  if (!res.ok) throw new Error('Falha ao buscar administrador');
-  return res.json();
-}
 
-export async function createAdmin(data: any) {
-  const res = await fetch(`${BASE_URL}/admin/register`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json', ...getAuthHeader() },
-    body: JSON.stringify(data),
-  });
-  if (!res.ok) throw new Error('Falha ao criar administrador');
-  return res.json();
-}
-
-export async function updateAdmin(id: string, data: any) {
-  const res = await fetch(`${BASE_URL}/admin/${id}`, {
-    method: 'PATCH',
-    headers: { 'Content-Type': 'application/json', ...getAuthHeader() },
-    body: JSON.stringify(data),
-  });
-  if (!res.ok) throw new Error('Falha ao atualizar administrador');
-  return res.json();
-}
-
-export async function deleteAdmin(id: string) {
-  const res = await fetch(`${BASE_URL}/admin/${id}`, {
-    method: 'DELETE',
-    headers: { ...getAuthHeader() },
-  });
-  if (!res.ok) throw new Error('Falha ao remover administrador');
-  return res.json();
-}
-
-export async function getResidents() {
-  const res = await fetch(`${BASE_URL}/residents`, {
-    headers: { ...getAuthHeader() },
-  });
-  if (!res.ok) throw new Error('Falha ao buscar residentes');
-  return res.json();
-}
-
-export async function getResident(id: string) {
-  const res = await fetch(`${BASE_URL}/residents/${id}`, {
-    headers: { ...getAuthHeader() },
-  });
-  if (!res.ok) throw new Error('Falha ao buscar residente');
-  return res.json();
-}
-
-export async function createResident(data: any) {
-  const res = await fetch(`${BASE_URL}/residents`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json', ...getAuthHeader() },
-    body: JSON.stringify(data),
-  });
-  if (!res.ok) throw new Error('Falha ao criar residente');
-  return res.json();
-}
-
-export async function updateResident(id: string, data: any) {
-  const res = await fetch(`${BASE_URL}/residents/${id}`, {
-    method: 'PUT',
-    headers: { 'Content-Type': 'application/json', ...getAuthHeader() },
-    body: JSON.stringify(data),
-  });
-  if (!res.ok) throw new Error('Falha ao atualizar residente');
-  return res.json();
-}
-
-export async function deleteResident(id: string) {
-  const res = await fetch(`${BASE_URL}/residents/${id}`, {
-    method: 'DELETE',
-    headers: { ...getAuthHeader() },
-  });
-  if (!res.ok) throw new Error('Falha ao remover residente');
-  return res.json();
-}
-
-export async function getPrescriptions() {
-  const res = await fetch(`${BASE_URL}/prescriptions`, {
-    headers: { ...getAuthHeader() },
-  });
-  if (!res.ok) throw new Error('Falha ao buscar prescrições');
-  return res.json();
-}
-
-export async function createPrescription(data: any) {
-  const res = await fetch(`${BASE_URL}/prescriptions`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json', ...getAuthHeader() },
-    body: JSON.stringify(data),
-  });
-  if (!res.ok) throw new Error('Falha ao criar prescrição');
-  return res.json();
-}
-
-export async function updatePrescription(id: string, data: any) {
-  const res = await fetch(`${BASE_URL}/prescriptions/${id}`, {
-    method: 'PATCH',
-    headers: { 'Content-Type': 'application/json', ...getAuthHeader() },
-    body: JSON.stringify(data),
-  });
-  if (!res.ok) throw new Error('Falha ao atualizar prescrição');
-  return res.json();
-}
-
-export async function deletePrescription(id: string) {
-  const res = await fetch(`${BASE_URL}/prescriptions/${id}`, {
-    method: 'DELETE',
-    headers: { ...getAuthHeader() },
-  });
-  if (!res.ok) throw new Error('Falha ao remover prescrição');
-  return res.json();
-}
-
-export async function getProfessionals() {
-  const res = await fetch(`${BASE_URL}/professionals`, {
-    headers: { ...getAuthHeader() },
-  });
-  if (!res.ok) throw new Error('Falha ao buscar profissionais');
-  return res.json();
-}
-
-export async function getProfessional(id: string) {
-  const res = await fetch(`${BASE_URL}/professionals/${id}`, {
-    headers: { ...getAuthHeader() },
-  });
-  if (!res.ok) throw new Error('Falha ao buscar profissional');
-  return res.json();
-}
-
-export async function createProfessional(data: any) {
-  const res = await fetch(`${BASE_URL}/professionals`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json', ...getAuthHeader() },
-    body: JSON.stringify(data),
-  });
-  if (!res.ok) throw new Error('Falha ao criar profissional');
-  return res.json();
-}
-
-export async function updateProfessional(id: string, data: any) {
-  const res = await fetch(`${BASE_URL}/professionals/${id}`, {
-    method: 'PUT',
-    headers: { 'Content-Type': 'application/json', ...getAuthHeader() },
-    body: JSON.stringify(data),
-  });
-  if (!res.ok) throw new Error('Falha ao atualizar profissional');
-  return res.json();
-}
-
-export async function deleteProfessional(id: string) {
-  const res = await fetch(`${BASE_URL}/professionals/${id}`, {
-    method: 'DELETE',
-    headers: { ...getAuthHeader() },
-  });
-  if (!res.ok) throw new Error('Falha ao remover profissional');
-  return res.json();
-}
-
-export type ReportsSummary = {
-  kpis: {
-    adherenceRate: number;
-    adherenceDelta: number;
-    confirmed: number;
-    skipped: number;
-    late: number;
-    programmed: number;
-    avgLateMin: number;
-  };
-  dailyAdhesion: { day: string; date: string; value: number }[];
-  residents: {
-    id: string;
-    name: string;
-    initials: string;
-    room: string;
-    programmed: number;
-    confirmed: number;
-    skipped: number;
-    delayed: number;
-    rate: number;
-  }[];
-  periodDays: number;
-};
-
-export async function getReportsSummary(params: {
+// ---- Reports ----
+export const getReportsSummary = (params: {
   period?: string;
   residentId?: string;
   drug?: string;
-}): Promise<ReportsSummary> {
-  const qs = new URLSearchParams();
-  if (params.period) qs.set('period', params.period);
-  if (params.residentId) qs.set('residentId', params.residentId);
-  if (params.drug) qs.set('drug', params.drug);
-  const res = await fetch(`${BASE_URL}/reports/summary?${qs.toString()}`, {
-    headers: { ...getAuthHeader() },
-  });
-  if (!res.ok) throw new Error('Falha ao gerar relatório');
-  return res.json();
+}) => request<ReportsSummary>("/reports/summary", { query: params });
+export const getDashboardSummary = () => request<DashboardSummary>("/reports/dashboard");
+
+/** Walks every page of a list endpoint (used for PDF exports). Server caps pageSize at 100. */
+export async function fetchAllPages<T>(
+  load: (page: number) => Promise<{ items: T[]; pageCount: number }>,
+): Promise<T[]> {
+  const all: T[] = [];
+  let page = 1;
+  let pageCount = 1;
+  do {
+    const res = await load(page);
+    all.push(...res.items);
+    pageCount = res.pageCount;
+    page += 1;
+  } while (page <= pageCount);
+  return all;
 }
-
-export type DashboardSummary = {
-  stats: {
-    confirmedToday: number;
-    programmedToday: number;
-    pendingToday: number;
-    lateResidents: number;
-    monthAdherence: number;
-  };
-  events: { id: string; status: string; name: string; initials: string; detail: string; time: string }[];
-  alerts: { id: string; name: string; message: string; urgent: boolean }[];
-};
-
-export async function getDashboardSummary(): Promise<DashboardSummary> {
-  const res = await fetch(`${BASE_URL}/reports/dashboard`, {
-    headers: { ...getAuthHeader() },
-  });
-  if (!res.ok) throw new Error('Falha ao carregar painel');
-  return res.json();
-}
-
-

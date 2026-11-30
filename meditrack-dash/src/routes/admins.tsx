@@ -1,7 +1,16 @@
-import { createFileRoute, Outlet } from "@tanstack/react-router";
+import { Outlet, createFileRoute } from "@tanstack/react-router";
+import { RequireAction } from "@/components/RequireAction";
 import { requireAuth } from "@/lib/auth";
 
 export const Route = createFileRoute("/admins")({
   beforeLoad: requireAuth,
-  component: () => <Outlet />,
+  component: AdminsLayout,
 });
+
+function AdminsLayout() {
+  return (
+    <RequireAction action="admin:manage">
+      <Outlet />
+    </RequireAction>
+  );
+}

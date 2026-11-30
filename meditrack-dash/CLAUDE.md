@@ -27,7 +27,7 @@ npm run dev             # dashboard em http://localhost:8080 (proxy /api -> loca
 
 A API (`meditrack-api`) precisa estar rodando à parte (ver `meditrack-api/CLAUDE.md`).
 
-Outros scripts: `npm run build`, `npm run preview`, `npm run lint`, `npm run format`.
+Outros scripts: `npm run build`, `npm run preview`, `npm run lint`, `npm run typecheck`, `npm test` (Vitest), `npm run format`.
 
 ## Comunicação com a API
 
@@ -118,3 +118,47 @@ rota/página, novo componente relevante, mudança na integração com a API, nov
 etc.), **atualize este CLAUDE.md na mesma tarefa/commit** para refletir o estado real do
 projeto. Este arquivo deve sempre representar o que o código realmente faz — não deixe ficar
 desatualizado.
+
+## Camada de dados (`src/lib/`)
+
+- `http.ts` — único ponto de `fetch`: injeta o token, lê a mensagem do servidor, lança `ApiError` (com `status`
+  e `retryAfter` no 429). **401** (exceto login) limpa a sessão e chama o handler registrado no `__root.tsx`,
+  que volta para `/`.
+- `types.ts` — contrato com a API (DTOs). Atualize junto com `meditrack-api/src/modules/*/dto`.
+- `api.ts` — funções tipadas por endpoint; `fetchAllPages` percorre listas paginadas (exportações PDF).
+- `queries.ts` — chaves e hooks do TanStack Query (`useResidents`, `useResidentMutations`, `useMe`...).
+  Mutations invalidam as listas afetadas. O painel faz polling a cada 30 s.
+- `permissions.ts` — `can(role, action)` espelha os `@Roles()` da API; a UI esconde o que daria 403
+  (`useMe().can(...)`, `<RequireAction>`). A API continua sendo a fonte da verdade.
+- `resident-mapper.ts` / `professional-mapper.ts` — formulário ⇄ API. Campos opcionais em branco vão como `null`.
+- Listas (`/residentes`, `/medicamentos`, `/equipe`) paginam e buscam **no servidor** (`?page=&pageSize=&q=`);
+  os cartões de totais vêm de `stats` na resposta. Selects usam `/residents/options` e `/prescriptions/drugs`.
+- Deploy: apenas Cloudflare Workers. O `Dockerfile` é só demo local (`vite dev`).
+
+## Agenda e doses
+
+- `/plantao` (Agenda do dia): doses do dia agrupadas por horário, com navegação de data, filtro por residente
+  e abas (todas/atrasadas/pendentes/concluídas/não administradas, filtradas no cliente). Atualiza a cada 30 s.
+  Filtros ficam na URL (`?date=&filter=&residentId=`), então o painel e o perfil do residente linkam direto.
+- `DoseRow` mostra a alergia do residente junto ao medicamento; `SkipDoseDialog` exige motivo.
+  "Desfazer" aparece só para `can("dose:reopen")` (admins).
+- `/residentes/$id` (perfil): alergias em destaque, dados, prescrições ativas e histórico de 7 dias.
+- `lib/time.ts` e a API usam o mesmo fuso (`America/Sao_Paulo`); `lib/doses.ts` tem rótulos/tons de status.
+
+## Auditoria
+- `/auditoria` (somente `ADMIN`/`SUPER_ADMIN`, `RequireAction action="audit:read"`, item do menu filtrado por papel): tabela paginada
+  (20/página) de quem fez o quê, com filtros na URL (`entity`, `result=failed`, `from`, `to`, `q`, `page`).
+- `lib/audit.ts` traduz `action` em rótulo/ícone/tom (`auditMeta`) e `details` em frase (`auditDetail`), sem exibir valores.
+  Ação nova na API precisa de entrada em `ACTIONS` (senão aparece a chave crua).
+- Botão "Exportar CSV": baixa via `fetch` com token (`exportAudit` + `downloadText`), respeitando os filtros ativos.
+- Nome do residente no registro vira link para o perfil (exceto exclusão).
+
+## Senhas
+
+- Novo administrador: o formulário pede a senha temporária (campo + "Gerar senha" aleatória + "Copiar"); ao editar,
+  deixar em branco mantém a atual. `lib/password.ts` gera (crypto, sem caracteres ambíguos) e valida (8 a 72).
+- Quem entra com senha temporária (`mustChangePassword`) é levado a `/configuracoes` (o `AdminShell` redireciona
+  qualquer outra rota) e só usa o sistema depois de trocá-la em `ChangePasswordForm`.
+
+- Doses `autoClosed` aparecem como "Sem registro" (tom de alerta) com explicação; só admins veem "Desfazer" para
+  registrá-las depois.

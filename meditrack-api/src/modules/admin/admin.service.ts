@@ -1,34 +1,33 @@
-import { ConflictException, Injectable, NotFoundException } from '@nestjs/common';
+import {
+  ConflictException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
 import * as bcrypt from 'bcrypt';
 import { CreateAdminDto } from './dto/create-admin.dto';
 import { UpdateAdminDto } from './dto/update-admin.dto';
 import { UsersRepository } from '../users/repositories/users.repository';
-import { CacheService } from '../../infra/cache/cache.service';
-import { CacheKeys, CacheTtl } from '../../infra/cache/cache-keys';
 
 @Injectable()
 export class AdminService {
-  constructor(
-    private usersRepository: UsersRepository,
-    private cache: CacheService,
-  ) {}
-
-  private async invalidateUser(id: string) {
-    await this.cache.del(CacheKeys.user(id), CacheKeys.usersMe(id), CacheKeys.adminList);
-  }
+  constructor(private usersRepository: UsersRepository) {}
 
   async createAdmin(createAdminDto: CreateAdminDto) {
-    const existing = await this.usersRepository.findByEmail(createAdminDto.email);
+    const existing = await this.usersRepository.findByEmail(
+      createAdminDto.email,
+    );
     if (existing) {
-      throw new ConflictException('Email already in use');
+      throw new ConflictException('E-mail já está em uso.');
     }
 
     const hashedPassword = await bcrypt.hash(createAdminDto.password, 10);
-    const { password, name, initials, avatarCls, role, ...userData } = createAdminDto;
+    const { password, name, initials, avatarCls, role, ...userData } =
+      createAdminDto;
 
     const user = await this.usersRepository.create({
       ...userData,
       password: hashedPassword,
+      mustChangePassword: true,
       role: role || 'ADMIN',
       profile: {
         create: {
@@ -39,16 +38,13 @@ export class AdminService {
       },
     });
 
-    await this.cache.del(CacheKeys.adminList);
     const { password: _, ...result } = user;
     return result;
   }
 
   async findAll() {
-    return this.cache.getOrSet(CacheKeys.adminList, CacheTtl.user, async () => {
-      const users = await this.usersRepository.findMany();
-      return users.map(({ password, ...user }) => user);
-    });
+    const users = await this.usersRepository.findMany();
+    return users.map(({ password, ...user }) => user);
   }
 
   async findOne(id: string) {
@@ -61,13 +57,18 @@ export class AdminService {
   }
 
   async update(id: string, updateAdminDto: UpdateAdminDto) {
-    const { name, initials, avatarCls, role, email } = updateAdminDto;
+    const { name, initials, avatarCls, role, email, password } = updateAdminDto;
     const user = await this.usersRepository.findById(id);
     if (!user) throw new NotFoundException('Admin not found');
 
     const updateData: any = {};
     if (email) updateData.email = email;
     if (role) updateData.role = role;
+    if (password) {
+      // A password set by an admin is temporary: the owner must replace it on next access.
+      updateData.password = await bcrypt.hash(password, 10);
+      updateData.mustChangePassword = true;
+    }
     if (name || initials || avatarCls) {
       updateData.profile = {
         update: {
@@ -79,7 +80,6 @@ export class AdminService {
     }
 
     const updatedUser = await this.usersRepository.update(id, updateData);
-    await this.invalidateUser(id);
     const { password: _, ...result } = updatedUser;
     return result;
   }
@@ -88,7 +88,6 @@ export class AdminService {
     const user = await this.usersRepository.findById(id);
     if (!user) throw new NotFoundException('Admin not found');
     await this.usersRepository.remove(id);
-    await this.invalidateUser(id);
     return { success: true };
   }
 }

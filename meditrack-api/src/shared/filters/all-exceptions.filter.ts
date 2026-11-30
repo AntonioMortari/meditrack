@@ -38,7 +38,7 @@ export class AllExceptionsFilter implements ExceptionFilter {
       message = 'Resource already exists';
     } else {
       this.logger.error(
-        `Unhandled exception: ${exception}`,
+        `Unhandled exception: ${String(exception)}`,
         (exception as Error)?.stack,
       );
     }

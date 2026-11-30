@@ -3,6 +3,8 @@ import { useState } from "react";
 import { toast } from "sonner";
 import { AdminShell } from "@/components/AdminShell";
 import { AdminForm, type AdminFormValues } from "@/components/AdminForm";
+import { useAdminMutations } from "@/lib/queries";
+import { initialsOf } from "@/lib/resident-mapper";
 
 export const Route = createFileRoute("/admins/new")({
   head: () => ({
@@ -20,41 +22,31 @@ function NewAdminPage() {
     name: "",
     email: "",
     role: "Admin",
-    phone: "",
-    sendInvite: true,
+    password: "",
   });
 
-  const initials = values.name
-    .trim()
-    .split(/\s+/)
-    .filter(Boolean)
-    .slice(0, 2)
-    .map((p) => p[0]?.toUpperCase() ?? "")
-    .join("");
-
-  const [loading, setLoading] = useState(false);
+  const initials = initialsOf(values.name);
+  const { create } = useAdminMutations();
   const [error, setError] = useState("");
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    setLoading(true);
     setError("");
     try {
-      const { createAdmin } = await import("@/lib/api");
-      await createAdmin({
+      await create.mutateAsync({
         email: values.email,
-        password: "changeme123",
+        password: values.password,
         role: values.role === "Super Admin" ? "SUPER_ADMIN" : "ADMIN",
         name: values.name,
-        initials: initials,
+        initials,
         avatarCls: "bg-primary-soft text-primary",
       });
       toast.success("Administrador cadastrado com sucesso!");
       navigate({ to: "/admins" });
-    } catch (err: any) {
-      setError(err.message || "Failed to create admin");
-      toast.error(err.message || "Falha ao cadastrar administrador");
-      setLoading(false);
+    } catch (err) {
+      const message = err instanceof Error ? err.message : "Falha ao cadastrar administrador";
+      setError(message);
+      toast.error(message);
     }
   };
 
@@ -68,7 +60,7 @@ function NewAdminPage() {
         onSubmit={handleSubmit}
         initials={initials}
       />
-      {loading && <p className="mt-2 text-sm text-muted-foreground">Salvando...</p>}
+      {create.isPending && <p className="mt-2 text-sm text-muted-foreground">Salvando...</p>}
     </AdminShell>
   );
 }

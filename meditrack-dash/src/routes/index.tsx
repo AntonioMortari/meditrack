@@ -1,6 +1,9 @@
 import { createFileRoute, redirect, useNavigate } from "@tanstack/react-router";
+import { useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
+import { login } from "@/lib/api";
 import { isAuthenticated } from "@/lib/auth";
+import { ApiError } from "@/lib/http";
 
 export const Route = createFileRoute("/")({
   beforeLoad: () => {
@@ -10,7 +13,10 @@ export const Route = createFileRoute("/")({
   head: () => ({
     meta: [
       { title: "MediTrack — Entrar" },
-      { name: "description", content: "Acesse sua conta MediTrack para acompanhar doses e residentes." },
+      {
+        name: "description",
+        content: "Acesse sua conta MediTrack para acompanhar doses e residentes.",
+      },
     ],
   }),
   component: LoginPage,
@@ -18,10 +24,12 @@ export const Route = createFileRoute("/")({
 
 function LoginPage() {
   const navigate = useNavigate();
+  const queryClient = useQueryClient();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [show, setShow] = useState(false);
   const [errors, setErrors] = useState<{ email?: string; password?: string }>({});
+  const [formError, setFormError] = useState("");
   const [loading, setLoading] = useState(false);
 
   async function submit(e: React.FormEvent) {
@@ -30,14 +38,22 @@ function LoginPage() {
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) next.email = "Digite um e-mail válido.";
     if (password.length < 6) next.password = "A senha deve ter pelo menos 6 caracteres.";
     setErrors(next);
+    setFormError("");
     if (Object.keys(next).length) return;
     setLoading(true);
     try {
-      const { login } = await import("@/lib/api");
       await login(email, password);
+      queryClient.clear();
       navigate({ to: "/dashboard" });
-    } catch (err: any) {
-      setErrors({ email: err.message || "Falha no login" });
+    } catch (err) {
+      // Wrong credentials come back as 401; rate limiting (429) and network problems keep their own message.
+      setFormError(
+        err instanceof ApiError && err.status === 401
+          ? "E-mail ou senha inválidos."
+          : err instanceof Error
+            ? err.message
+            : "Falha no login",
+      );
       setLoading(false);
     }
   }
@@ -46,7 +62,12 @@ function LoginPage() {
     <div className="flex min-h-screen flex-col bg-background">
       <header className="flex items-center justify-center px-6 py-6 border-b border-border/60">
         <div className="flex items-center gap-2">
-          <span className="material-symbols-outlined icon-fill text-primary" style={{ fontSize: 28 }}>pill</span>
+          <span
+            className="material-symbols-outlined icon-fill text-primary"
+            style={{ fontSize: 28 }}
+          >
+            pill
+          </span>
           <span className="text-xl font-bold tracking-tight text-foreground">MediTrack</span>
         </div>
       </header>
@@ -56,7 +77,12 @@ function LoginPage() {
           <div className="rounded-2xl bg-card border border-border shadow-sm px-8 py-10">
             <div className="flex justify-center">
               <div className="flex h-16 w-16 items-center justify-center rounded-full bg-primary-soft">
-                <span className="material-symbols-outlined icon-fill text-primary" style={{ fontSize: 36 }}>person</span>
+                <span
+                  className="material-symbols-outlined icon-fill text-primary"
+                  style={{ fontSize: 36 }}
+                >
+                  person
+                </span>
               </div>
             </div>
 
@@ -64,20 +90,30 @@ function LoginPage() {
               Entrar na sua conta
             </h1>
             <p className="mt-2 text-center text-sm text-muted-foreground">
-              Acesse seus dados e continue cuidando da sua saúde.
+              Acompanhe as doses e os residentes da sua instituição.
             </p>
 
             <form onSubmit={submit} className="mt-8 space-y-5" noValidate>
               <div>
-                <label htmlFor="email" className="block text-sm font-semibold text-foreground mb-1.5">
+                <label
+                  htmlFor="email"
+                  className="block text-sm font-semibold text-foreground mb-1.5"
+                >
                   E-mail
                 </label>
-                <div className={`relative flex items-center rounded-lg border bg-background transition ${
-                  errors.email
-                    ? "border-destructive ring-2 ring-destructive/20"
-                    : "border-input focus-within:border-primary focus-within:ring-2 focus-within:ring-primary/20"
-                }`}>
-                  <span className="material-symbols-outlined pl-3 text-muted-foreground" style={{ fontSize: 20 }}>mail</span>
+                <div
+                  className={`relative flex items-center rounded-lg border bg-background transition ${
+                    errors.email
+                      ? "border-destructive ring-2 ring-destructive/20"
+                      : "border-input focus-within:border-primary focus-within:ring-2 focus-within:ring-primary/20"
+                  }`}
+                >
+                  <span
+                    className="material-symbols-outlined pl-3 text-muted-foreground"
+                    style={{ fontSize: 20 }}
+                  >
+                    mail
+                  </span>
                   <input
                     id="email"
                     type="email"
@@ -90,7 +126,9 @@ function LoginPage() {
                 </div>
                 {errors.email && (
                   <p className="mt-1.5 flex items-center gap-1 text-xs font-medium text-destructive">
-                    <span className="material-symbols-outlined" style={{ fontSize: 16 }}>warning</span>
+                    <span className="material-symbols-outlined" style={{ fontSize: 16 }}>
+                      warning
+                    </span>
                     {errors.email}
                   </p>
                 )}
@@ -101,16 +139,20 @@ function LoginPage() {
                   <label htmlFor="password" className="block text-sm font-semibold text-foreground">
                     Senha
                   </label>
-                  <a href="#" className="text-xs font-semibold text-primary hover:underline">
-                    Esqueci minha senha
-                  </a>
                 </div>
-                <div className={`relative flex items-center rounded-lg border bg-background transition ${
-                  errors.password
-                    ? "border-destructive ring-2 ring-destructive/20"
-                    : "border-input focus-within:border-primary focus-within:ring-2 focus-within:ring-primary/20"
-                }`}>
-                  <span className="material-symbols-outlined pl-3 text-muted-foreground" style={{ fontSize: 20 }}>lock</span>
+                <div
+                  className={`relative flex items-center rounded-lg border bg-background transition ${
+                    errors.password
+                      ? "border-destructive ring-2 ring-destructive/20"
+                      : "border-input focus-within:border-primary focus-within:ring-2 focus-within:ring-primary/20"
+                  }`}
+                >
+                  <span
+                    className="material-symbols-outlined pl-3 text-muted-foreground"
+                    style={{ fontSize: 20 }}
+                  >
+                    lock
+                  </span>
                   <input
                     id="password"
                     type={show ? "text" : "password"}
@@ -133,11 +175,25 @@ function LoginPage() {
                 </div>
                 {errors.password && (
                   <p className="mt-1.5 flex items-center gap-1 text-xs font-medium text-destructive">
-                    <span className="material-symbols-outlined" style={{ fontSize: 16 }}>warning</span>
+                    <span className="material-symbols-outlined" style={{ fontSize: 16 }}>
+                      warning
+                    </span>
                     {errors.password}
                   </p>
                 )}
               </div>
+
+              {formError && (
+                <p
+                  role="alert"
+                  className="flex items-center gap-1 text-sm font-medium text-destructive"
+                >
+                  <span className="material-symbols-outlined" style={{ fontSize: 18 }}>
+                    warning
+                  </span>
+                  {formError}
+                </p>
+              )}
 
               <button
                 type="submit"
@@ -145,7 +201,9 @@ function LoginPage() {
                 className="flex w-full items-center justify-center rounded-lg bg-primary py-3 text-sm font-bold text-primary-foreground hover:bg-primary/90 transition disabled:opacity-70"
               >
                 {loading ? (
-                  <span className="material-symbols-outlined animate-spin" style={{ fontSize: 20 }}>progress_activity</span>
+                  <span className="material-symbols-outlined animate-spin" style={{ fontSize: 20 }}>
+                    progress_activity
+                  </span>
                 ) : (
                   "Entrar"
                 )}
@@ -154,7 +212,8 @@ function LoginPage() {
           </div>
 
           <p className="mt-4 text-center text-[11px] text-muted-foreground/80">
-            Acesso restrito à equipe autorizada.
+            Acesso restrito à equipe autorizada. Esqueceu a senha? Peça a um administrador para
+            redefini-la.
           </p>
         </div>
       </main>
@@ -162,14 +221,14 @@ function LoginPage() {
       <footer className="border-t border-border/60 bg-card/30">
         <div className="mx-auto flex max-w-5xl flex-col items-center gap-4 px-6 py-8">
           <div className="flex items-center gap-2">
-            <span className="material-symbols-outlined icon-fill text-primary" style={{ fontSize: 22 }}>pill</span>
+            <span
+              className="material-symbols-outlined icon-fill text-primary"
+              style={{ fontSize: 22 }}
+            >
+              pill
+            </span>
             <span className="text-base font-bold tracking-tight text-foreground">MediTrack</span>
           </div>
-          <nav className="flex flex-wrap justify-center gap-x-6 gap-y-2 text-sm">
-            <a href="#" className="text-muted-foreground hover:text-foreground">Privacidade</a>
-            <a href="#" className="text-muted-foreground hover:text-foreground">Termos de Uso</a>
-            <a href="#" className="text-muted-foreground hover:text-foreground">Suporte</a>
-          </nav>
           <p className="text-xs text-muted-foreground">
             © {new Date().getFullYear()} MediTrack. Todos os direitos reservados.
           </p>

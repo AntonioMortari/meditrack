@@ -2,6 +2,8 @@ import { createFileRoute } from "@tanstack/react-router";
 import { useState } from "react";
 import { AdminShell } from "@/components/AdminShell";
 import { requireAuth } from "@/lib/auth";
+import { ChangePasswordForm } from "@/components/ChangePasswordForm";
+import { useMe } from "@/lib/queries";
 
 export const Route = createFileRoute("/configuracoes")({
   beforeLoad: requireAuth,
@@ -17,8 +19,8 @@ export const Route = createFileRoute("/configuracoes")({
 type SectionKey = "instituicao" | "conta";
 
 const sections: { key: SectionKey; icon: string; label: string }[] = [
-  { key: "instituicao", icon: "apartment", label: "Instituição" },
   { key: "conta", icon: "person", label: "Conta e perfil" },
+  { key: "instituicao", icon: "apartment", label: "Instituição" },
 ];
 
 function Field({
@@ -44,7 +46,7 @@ const inputClass =
   "w-full rounded-xl border border-border bg-background px-3.5 py-2.5 text-sm text-foreground placeholder:text-muted-foreground/70 focus:outline-none focus:ring-2 focus:ring-primary/40 focus:border-primary transition";
 
 function ConfiguracoesPage() {
-  const [active, setActive] = useState<SectionKey>("instituicao");
+  const [active, setActive] = useState<SectionKey>("conta");
 
   return (
     <AdminShell title="Configurações" subtitle="Personalize o MediTrack para sua instituição">
@@ -58,9 +60,7 @@ function ConfiguracoesPage() {
                   key={s.key}
                   onClick={() => setActive(s.key)}
                   className={`w-full flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-semibold transition ${
-                    isActive
-                      ? "bg-primary-soft text-primary"
-                      : "text-foreground hover:bg-muted"
+                    isActive ? "bg-primary-soft text-primary" : "text-foreground hover:bg-muted"
                   }`}
                 >
                   <span
@@ -77,116 +77,84 @@ function ConfiguracoesPage() {
         </aside>
 
         <div className="space-y-6">
-          {active === "instituicao" && <InstituicaoSection />}
-          {active === "conta" && <Placeholder icon="person" title="Conta e perfil" />}
+          {active === "conta" && <ContaSection />}
+          {active === "instituicao" && (
+            <Placeholder icon="apartment" title="Dados da instituição" />
+          )}
         </div>
       </div>
     </AdminShell>
   );
 }
 
-function InstituicaoSection() {
+function ContaSection() {
+  const { user, isPending } = useMe();
+  const roleLabel = user
+    ? { SUPER_ADMIN: "Super Admin", ADMIN: "Administrador", USER: "Usuário" }[user.role]
+    : "";
+
   return (
     <>
       <section className="rounded-2xl border border-border bg-card overflow-hidden">
         <header className="px-6 py-5 border-b border-border flex items-center gap-3">
           <div className="h-10 w-10 rounded-xl bg-primary-soft text-primary flex items-center justify-center">
             <span className="material-symbols-outlined icon-fill" style={{ fontSize: 22 }}>
-              apartment
+              person
             </span>
           </div>
           <div>
-            <h2 className="text-base font-bold text-foreground">Dados da instituição</h2>
-            <p className="text-xs text-muted-foreground">Informações cadastrais e identidade visual</p>
+            <h2 className="text-base font-bold text-foreground">Conta e perfil</h2>
+            <p className="text-xs text-muted-foreground">
+              Dados da conta com a qual você está conectado
+            </p>
           </div>
         </header>
-        <div className="p-6 space-y-6">
-          <div className="flex items-center gap-5">
-            <div className="h-20 w-20 rounded-2xl border-2 border-dashed border-border bg-muted/40 flex items-center justify-center text-muted-foreground">
-              <span className="material-symbols-outlined" style={{ fontSize: 28 }}>
-                add_photo_alternate
-              </span>
-            </div>
-            <div>
-              <p className="text-sm font-semibold text-foreground">Logo</p>
-              <p className="text-xs text-muted-foreground mb-2">PNG ou SVG, até 2MB</p>
-              <button className="inline-flex items-center gap-2 rounded-xl border border-border bg-background px-3.5 py-1.5 text-sm font-semibold text-foreground hover:bg-muted transition">
-                <span className="material-symbols-outlined" style={{ fontSize: 18 }}>upload</span>
-                Alterar
-              </button>
-            </div>
-          </div>
-
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            <Field label="Razão Social">
-              <input className={inputClass} defaultValue="Casa de Repouso Bem Estar Ltda" />
-            </Field>
-            <Field label="Nome Fantasia">
-              <input className={inputClass} defaultValue="Residencial Bem Estar" />
-            </Field>
-            <Field label="CNPJ">
-              <input className={inputClass} defaultValue="12.345.678/0001-90" />
-            </Field>
-            <Field label="Inscrição Estadual">
-              <input className={inputClass} defaultValue="123.456.789.000" />
-            </Field>
-          </div>
+        <div className="p-6 grid grid-cols-1 md:grid-cols-2 gap-4">
+          <Field label="Nome">
+            <input
+              className={inputClass}
+              readOnly
+              value={isPending ? "Carregando…" : (user?.profile?.name ?? "—")}
+            />
+          </Field>
+          <Field label="E-mail">
+            <input
+              className={inputClass}
+              readOnly
+              value={isPending ? "Carregando…" : (user?.email ?? "—")}
+            />
+          </Field>
+          <Field label="Perfil de acesso">
+            <input
+              className={inputClass}
+              readOnly
+              value={isPending ? "Carregando…" : roleLabel || "—"}
+            />
+          </Field>
         </div>
+        <p className="px-6 pb-6 text-xs text-muted-foreground">
+          Para alterar nome ou e-mail, peça a um administrador responsável.
+        </p>
       </section>
 
-      <section className="rounded-2xl border border-border bg-card overflow-hidden">
-        <header className="px-6 py-5 border-b border-border flex items-center gap-3">
-          <div className="h-10 w-10 rounded-xl bg-info-soft text-info flex items-center justify-center">
-            <span className="material-symbols-outlined icon-fill" style={{ fontSize: 22 }}>
-              location_on
-            </span>
-          </div>
-          <div>
-            <h2 className="text-base font-bold text-foreground">Endereço</h2>
-            <p className="text-xs text-muted-foreground">Localização principal da instituição</p>
-          </div>
+      <section id="senha" className="rounded-2xl border border-border bg-card overflow-hidden">
+        <header className="px-6 py-5 border-b border-border">
+          <h2 className="text-base font-bold text-foreground">Alterar senha</h2>
+          <p className="text-xs text-muted-foreground">Use uma senha que só você conheça.</p>
         </header>
-        <div className="p-6 grid grid-cols-1 md:grid-cols-6 gap-4">
-          <Field label="CEP" className="md:col-span-2">
-            <input className={inputClass} defaultValue="01310-100" />
-          </Field>
-          <Field label="Rua/Avenida" className="md:col-span-3">
-            <input className={inputClass} defaultValue="Av. Paulista" />
-          </Field>
-          <Field label="Número" className="md:col-span-1">
-            <input className={inputClass} defaultValue="1000" />
-          </Field>
-          <Field label="Complemento" className="md:col-span-2">
-            <input className={inputClass} placeholder="Sala, andar..." />
-          </Field>
-          <Field label="Bairro" className="md:col-span-2">
-            <input className={inputClass} defaultValue="Bela Vista" />
-          </Field>
-          <Field label="Cidade" className="md:col-span-2">
-            <input className={inputClass} defaultValue="São Paulo" />
-          </Field>
-          <Field label="Estado" className="md:col-span-2">
-            <select className={inputClass} defaultValue="SP">
-              <option value="SP">SP</option>
-              <option value="RJ">RJ</option>
-              <option value="MG">MG</option>
-            </select>
-          </Field>
-          <Field label="Telefone Principal" className="md:col-span-4">
-            <input className={inputClass} defaultValue="(11) 3000-0000" />
-          </Field>
+        <div className="p-6 max-w-md">
+          {user?.mustChangePassword && (
+            <p
+              role="status"
+              className="mb-4 rounded-xl border border-warning/40 bg-warning-soft px-4 py-3 text-sm font-medium text-warning-foreground"
+            >
+              Sua senha foi definida por um administrador. Escolha uma nova senha para continuar
+              usando o sistema.
+            </p>
+          )}
+          <ChangePasswordForm forced={user?.mustChangePassword} />
         </div>
       </section>
-
-      <div className="flex items-center justify-end gap-3">
-        <button className="rounded-xl border border-border bg-background px-4 py-2.5 text-sm font-semibold text-foreground hover:bg-muted transition">
-          Cancelar
-        </button>
-        <button className="inline-flex items-center gap-2 rounded-xl bg-primary px-4 py-2.5 text-sm font-semibold text-primary-foreground hover:opacity-90 transition">
-          <span className="material-symbols-outlined" style={{ fontSize: 18 }}>save</span>
-          Salvar alterações
-        </button>
-      </div>
     </>
   );
 }
@@ -195,7 +163,9 @@ function Placeholder({ icon, title }: { icon: string; title: string }) {
   return (
     <section className="rounded-2xl border border-border bg-card p-10 text-center">
       <div className="mx-auto h-14 w-14 rounded-2xl bg-muted text-muted-foreground flex items-center justify-center mb-4">
-        <span className="material-symbols-outlined" style={{ fontSize: 28 }}>{icon}</span>
+        <span className="material-symbols-outlined" style={{ fontSize: 28 }}>
+          {icon}
+        </span>
       </div>
       <h2 className="text-base font-bold text-foreground">{title}</h2>
       <p className="text-sm text-muted-foreground mt-1">Em breve: configurações desta seção.</p>

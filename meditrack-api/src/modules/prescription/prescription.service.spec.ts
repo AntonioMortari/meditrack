@@ -1,48 +1,61 @@
+import { NotFoundException } from '@nestjs/common';
 import { PrescriptionService } from './prescription.service';
-import { makeCache } from '../../infra/cache/fake-redis';
-import { CacheKeys } from '../../infra/cache/cache-keys';
 
-describe('PrescriptionService caching', () => {
-  const setup = () => {
-    const { cache } = makeCache();
-    const row = { id: 'p1', drug: 'X', resident: { name: 'Ana' } };
+describe('PrescriptionService', () => {
+  const row = { id: 'p1', drug: 'X', resident: { name: 'Ana' } };
+  const setup = (found: any = row) => {
     const repo = {
-      findAll: jest.fn().mockResolvedValue([row]),
-      findById: jest.fn().mockResolvedValue(row),
-      create: jest.fn().mockResolvedValue({ id: 'p2' }),
-      update: jest.fn().mockResolvedValue({ id: 'p1' }),
-      remove: jest.fn().mockResolvedValue({ id: 'p1' }),
+      findPage: jest.fn().mockResolvedValue([row]),
+      count: jest.fn().mockResolvedValue(1),
+      stats: jest.fn().mockResolvedValue({ total: 1, active: 1 }),
+      findById: jest.fn().mockResolvedValue(found),
     } as any;
-    return { cache, repo, service: new PrescriptionService(repo, cache) };
+    const scheduler = {
+      syncPrescription: jest.fn().mockResolvedValue(undefined),
+    } as any;
+    return {
+      repo,
+      scheduler,
+      service: new PrescriptionService(repo, scheduler),
+    };
   };
 
-  it('caches the flattened list and item', async () => {
-    const { service, repo } = setup();
-    expect((await service.findAll())![0].resident).toBe('Ana');
-    expect((await service.findAll())![0].resident).toBe('Ana');
+  it('flattens the resident name in lists and details', async () => {
+    const { service } = setup();
+    const list = await service.findAll({ status: 'Ativa' });
+    expect(list.items[0].resident).toBe('Ana');
+    expect(list.stats).toEqual({ total: 1, active: 1 });
     expect((await service.findOne('p1')).resident).toBe('Ana');
-    expect((await service.findOne('p1')).resident).toBe('Ana');
-    expect(repo.findAll).toHaveBeenCalledTimes(1);
-    expect(repo.findById).toHaveBeenCalledTimes(1);
   });
 
-  it.each(['create', 'update', 'remove'] as const)(
-    '%s invalidates list, resident stats and reports',
-    async (op) => {
-      const { service, cache } = setup();
-      const keys = [
-        CacheKeys.prescriptionsList,
-        CacheKeys.prescription('p1'),
-        CacheKeys.residentsStats,
-        CacheKeys.reportsDashboard,
-        CacheKeys.reportsSummary('7', 'all', 'all'),
-      ];
-      for (const k of keys) await cache.set(k, 1, 60);
-      await (service as any)[op](op === 'create' ? {} : 'p1', {});
-      for (const k of keys) {
-        if (op === 'create' && k === CacheKeys.prescription('p1')) continue;
-        expect(await cache.get(k)).toBeNull();
-      }
-    },
-  );
+  it('passes search and status filters to the repository', async () => {
+    const { service, repo } = setup();
+    await service.findAll({ q: 'dip', status: 'Ativa', page: 3, pageSize: 5 });
+    expect(repo.findPage).toHaveBeenCalledWith({
+      q: 'dip',
+      status: 'Ativa',
+      skip: 10,
+      take: 5,
+    });
+  });
+
+  it('re-syncs scheduled doses after every write', async () => {
+    const { service, repo, scheduler } = setup();
+    repo.create = jest.fn().mockResolvedValue({ id: 'p9' });
+    repo.update = jest.fn().mockResolvedValue({ id: 'p1' });
+    repo.remove = jest.fn().mockResolvedValue({ id: 'p1' });
+    await service.create({});
+    expect(scheduler.syncPrescription).toHaveBeenLastCalledWith('p9');
+    await service.update('p1', {});
+    expect(scheduler.syncPrescription).toHaveBeenLastCalledWith('p1');
+    await service.remove('p1');
+    expect(scheduler.syncPrescription).toHaveBeenCalledTimes(3);
+  });
+
+  it('findOne 404s when missing', async () => {
+    const { service } = setup(null);
+    await expect(service.findOne('x')).rejects.toBeInstanceOf(
+      NotFoundException,
+    );
+  });
 });

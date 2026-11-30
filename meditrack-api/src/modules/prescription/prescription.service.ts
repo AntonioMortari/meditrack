@@ -1,64 +1,62 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { PrescriptionsRepository } from './repositories/prescriptions.repository';
-import { CacheService } from '../../infra/cache/cache.service';
-import { CacheKeys, CachePrefix, CacheTtl } from '../../infra/cache/cache-keys';
+import { paginated, resolvePage } from '../../shared/pagination/pagination';
+import { DoseSchedulerService } from '../doses/dose-scheduler.service';
+import { ListPrescriptionsQueryDto } from './dto/list-prescriptions-query.dto';
 
 @Injectable()
 export class PrescriptionService {
   constructor(
     private prescriptionsRepository: PrescriptionsRepository,
-    private cache: CacheService,
+    private doseScheduler: DoseSchedulerService,
   ) {}
 
-  private async invalidate(id?: string) {
-    await this.cache.del(
-      CacheKeys.prescriptionsList,
-      CacheKeys.residentsStats,
-      ...(id ? [CacheKeys.prescription(id)] : []),
-    );
-    await this.cache.delByPrefix(CachePrefix.reports);
+  async findAll(query: ListPrescriptionsQueryDto = {}) {
+    const { page, pageSize, skip, take } = resolvePage(query);
+    const filter = {
+      q: query.q,
+      status: query.status,
+      residentId: query.residentId,
+    };
+    const [rows, total, stats] = await Promise.all([
+      this.prescriptionsRepository.findPage({ ...filter, skip, take }),
+      this.prescriptionsRepository.count(filter),
+      this.prescriptionsRepository.stats(),
+    ]);
+    // Flatten the resident name for the frontend.
+    const items = rows.map((p) => ({ ...p, resident: p.resident.name }));
+    return { ...paginated(items, total, page, pageSize), stats };
   }
 
-  async findAll() {
-    return this.cache.getOrSet(CacheKeys.prescriptionsList, CacheTtl.prescriptions, async () => {
-      const prescriptions = await this.prescriptionsRepository.findAll();
-      return prescriptions.map(p => ({
-        ...p,
-        resident: p.resident.name, // Flatten for frontend
-      }));
-    });
+  /** Distinct drug names, used by report filters. */
+  drugs() {
+    return this.prescriptionsRepository.distinctDrugs();
   }
 
   async findOne(id: string) {
-    const prescription = await this.cache.getOrSet(
-      CacheKeys.prescription(id),
-      CacheTtl.prescriptions,
-      async () => {
-        const found = await this.prescriptionsRepository.findById(id);
-        return found && { ...found, resident: (found as any).resident.name };
-      },
-    );
-    if (!prescription) {
+    const found = await this.prescriptionsRepository.findById(id);
+    if (!found) {
       throw new NotFoundException('Prescription not found');
     }
-    return prescription;
+    return { ...found, resident: found.resident.name };
   }
 
+  // Every write re-syncs the prescription's scheduled doses (today and tomorrow).
   async create(data: any) {
     const created = await this.prescriptionsRepository.create(data);
-    await this.invalidate();
+    await this.doseScheduler.syncPrescription(created.id);
     return created;
   }
 
   async update(id: string, data: any) {
     const updated = await this.prescriptionsRepository.update(id, data);
-    await this.invalidate(id);
+    await this.doseScheduler.syncPrescription(id);
     return updated;
   }
 
   async remove(id: string) {
     const removed = await this.prescriptionsRepository.remove(id);
-    await this.invalidate(id);
+    await this.doseScheduler.syncPrescription(id);
     return removed;
   }
 }

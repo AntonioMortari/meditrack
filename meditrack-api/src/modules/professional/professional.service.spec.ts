@@ -1,36 +1,53 @@
+import { NotFoundException } from '@nestjs/common';
 import { ProfessionalService } from './professional.service';
-import { makeCache } from '../../infra/cache/fake-redis';
-import { CacheKeys } from '../../infra/cache/cache-keys';
 
-describe('ProfessionalService caching', () => {
-  const setup = () => {
-    const { cache } = makeCache();
+describe('ProfessionalService', () => {
+  const setup = (found: any = { id: 'f1' }) => {
     const repo = {
-      findAll: jest.fn().mockResolvedValue([{ id: 'f1' }]),
-      findById: jest.fn().mockResolvedValue({ id: 'f1' }),
+      findPage: jest.fn().mockResolvedValue([{ id: 'f1' }]),
+      count: jest.fn().mockResolvedValue(25),
+      stats: jest.fn().mockResolvedValue({ total: 25 }),
+      findById: jest.fn().mockResolvedValue(found),
       create: jest.fn().mockResolvedValue({ id: 'f2' }),
-      update: jest.fn().mockResolvedValue({ id: 'f1' }),
-      remove: jest.fn().mockResolvedValue({ id: 'f1' }),
     } as any;
-    return { cache, repo, service: new ProfessionalService(repo, cache) };
+    return { repo, service: new ProfessionalService(repo) };
   };
 
-  it('caches list and item reads', async () => {
+  it('paginates with filters and returns stats', async () => {
     const { service, repo } = setup();
-    await service.findAll();
-    await service.findAll();
-    await service.findOne('f1');
-    await service.findOne('f1');
-    expect(repo.findAll).toHaveBeenCalledTimes(1);
-    expect(repo.findById).toHaveBeenCalledTimes(1);
+    const res = await service.findAll({
+      page: 2,
+      pageSize: 10,
+      q: 'ana',
+      group: 'enfermagem',
+    });
+    expect(repo.findPage).toHaveBeenCalledWith({
+      q: 'ana',
+      group: 'enfermagem',
+      skip: 10,
+      take: 10,
+    });
+    expect(res).toMatchObject({
+      total: 25,
+      page: 2,
+      pageSize: 10,
+      pageCount: 3,
+      stats: { total: 25 },
+    });
   });
 
-  it.each(['create', 'update', 'remove'] as const)('%s invalidates list, item and report', async (op) => {
-    const { service, cache } = setup();
-    await cache.set(CacheKeys.professionalsList, 1, 60);
-    await cache.set(CacheKeys.professional('f1'), 1, 60);
-    await (service as any)[op](op === 'create' ? { name: 'A B' } : 'f1', {});
-    expect(await cache.get(CacheKeys.professionalsList)).toBeNull();
-    if (op !== 'create') expect(await cache.get(CacheKeys.professional('f1'))).toBeNull();
+  it('findOne 404s when missing', async () => {
+    const { service } = setup(null);
+    await expect(service.findOne('x')).rejects.toBeInstanceOf(
+      NotFoundException,
+    );
+  });
+
+  it('derives initials from the name on create', async () => {
+    const { service, repo } = setup();
+    await service.create({ name: 'maria souza lima', role: 'Enfermeira' });
+    expect(repo.create).toHaveBeenCalledWith(
+      expect.objectContaining({ initials: 'MS' }),
+    );
   });
 });

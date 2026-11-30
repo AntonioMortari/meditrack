@@ -1,8 +1,11 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { useState, useEffect } from "react";
+import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { AdminShell } from "@/components/AdminShell";
-import { getResidents, deleteResident } from "@/lib/api";
+import { TablePagination } from "@/components/TablePagination";
+import { useDebouncedValue } from "@/lib/debounce";
+import { useResidentMutations, useResidents, useMe } from "@/lib/queries";
+import { RESIDENT_STATUSES, type ResidentListItem, type ResidentStatus } from "@/lib/types";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -24,30 +27,10 @@ export const Route = createFileRoute("/residentes/")({
   component: ResidentesPage,
 });
 
-type Status = "Em dia" | "Atrasado" | "Programado" | "Pausado";
+type Status = ResidentStatus;
+type Resident = ResidentListItem;
 
-type Resident = {
-  id: string;
-  initials: string;
-  name: string;
-  condition: string;
-  room: string;
-  age: number;
-  meds: number;
-  adherence: number;
-  nextDose: string;
-  nextDoseHint?: "late" | "ok" | "scheduled";
-  status: Status;
-  avatarCls: string;
-};
-
-const tabs = [
-  { label: "Todos", count: 0, key: "all" },
-  { label: "Em atraso hoje", count: 0, key: "late" },
-  { label: "Aniversariantes", count: 0, key: "birthday" },
-  { label: "Recém cadastrados", key: "new" },
-  { label: "Alta médica próxima", key: "discharge" },
-];
+const PAGE_SIZE = 10;
 
 function StatusBadge({ status }: { status: Status }) {
   const map: Record<Status, string> = {
@@ -68,7 +51,13 @@ function StatusBadge({ status }: { status: Status }) {
 
 function AdherenceBar({ value }: { value: number }) {
   const tone =
-    value >= 90 ? "bg-success" : value >= 80 ? "bg-info" : value >= 70 ? "bg-warning" : "bg-destructive";
+    value >= 90
+      ? "bg-success"
+      : value >= 80
+        ? "bg-info"
+        : value >= 70
+          ? "bg-warning"
+          : "bg-destructive";
   return (
     <div className="flex items-center gap-2 min-w-[110px]">
       <div className="flex-1 h-1.5 rounded-full bg-muted overflow-hidden">
@@ -80,54 +69,51 @@ function AdherenceBar({ value }: { value: number }) {
 }
 
 function ResidentesPage() {
-  const [active, setActive] = useState("all");
-  const [residents, setResidents] = useState<Resident[]>([]);
-  const [loading, setLoading] = useState(true);
+  const [active, setActive] = useState<"all" | ResidentStatus>("all");
+  const [search, setSearch] = useState("");
+  const [page, setPage] = useState(1);
   const [toDelete, setToDelete] = useState<Resident | null>(null);
 
-  const fetchResidents = () => {
-    setLoading(true);
-    getResidents().then(data => {
-      setResidents(data);
-      setLoading(false);
-    }).catch(err => {
-      console.error(err);
-      setLoading(false);
-    });
-  };
+  const q = useDebouncedValue(search.trim());
+  useEffect(() => setPage(1), [q, active]);
 
-  useEffect(() => {
-    fetchResidents();
-  }, []);
+  const { can } = useMe();
+  const {
+    data,
+    isPending: loading,
+    isError,
+    error,
+    refetch,
+  } = useResidents({
+    page,
+    pageSize: PAGE_SIZE,
+    q: q || undefined,
+    status: active === "all" ? undefined : active,
+  });
+  const { remove } = useResidentMutations();
 
   const confirmDelete = async () => {
     if (!toDelete) return;
     try {
-      await deleteResident(toDelete.id);
-      setResidents((curr) => curr.filter((r) => r.id !== toDelete.id));
+      await remove.mutateAsync(toDelete.id);
       toast.success(`${toDelete.name} removido com sucesso`);
       setToDelete(null);
-    } catch (err: any) {
-      toast.error(err.message || "Falha ao remover residente");
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Falha ao remover residente");
     }
   };
 
-  const filteredResidents = residents.filter(r => {
-    if (active === "all") return true;
-    if (active === "late") return r.status === "Atrasado";
-    return true;
-  });
+  const residents = data?.items ?? [];
+  const stats = data?.stats;
+  const canWrite = can("resident:write");
 
-  const lateCount = residents.filter(r => r.status === "Atrasado").length;
-
-  const dynamicTabs = tabs.map(t => {
-    if (t.key === "all") return { ...t, count: residents.length };
-    if (t.key === "late") return { ...t, count: lateCount };
-    return t;
-  });
+  const tabs = [
+    { key: "all" as const, label: "Todos", count: stats?.total },
+    ...RESIDENT_STATUSES.map((st) => ({ key: st, label: st, count: stats?.byStatus[st] ?? 0 })),
+  ];
 
   return (
-    <AdminShell title="Residentes" subtitle={`${residents.length} residentes ativos na instituição`}>
+    <AdminShell title="Residentes" subtitle={`${stats?.total ?? 0} residentes na instituição`}>
       <div className="flex flex-col sm:flex-row sm:items-end sm:justify-between gap-4">
         <div>
           <h2 className="text-2xl font-bold tracking-tight text-foreground">Residentes</h2>
@@ -136,38 +122,53 @@ function ResidentesPage() {
           </p>
         </div>
         <div className="flex items-center gap-2">
-          <button className="inline-flex items-center gap-2 rounded-xl border border-input bg-card px-4 py-2.5 text-sm font-semibold text-foreground hover:bg-accent transition">
-            <span className="material-symbols-outlined" style={{ fontSize: 18 }}>filter_list</span>
-            Filtros
-          </button>
-          <Link
-            to="/residentes/new"
-            className="inline-flex items-center gap-2 rounded-xl bg-primary px-4 py-2.5 text-sm font-semibold text-primary-foreground hover:bg-primary/90 transition"
-          >
-            <span className="material-symbols-outlined" style={{ fontSize: 18 }}>person_add</span>
-            Novo residente
-          </Link>
+          <div className="flex items-center gap-2 rounded-xl border border-input bg-card px-3 py-2 w-64">
+            <span
+              className="material-symbols-outlined text-muted-foreground"
+              style={{ fontSize: 20 }}
+            >
+              search
+            </span>
+            <input
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              placeholder="Buscar nome, quarto ou condição…"
+              aria-label="Buscar residentes"
+              className="flex-1 bg-transparent text-sm focus:outline-none placeholder:text-muted-foreground"
+            />
+          </div>
+          {canWrite && (
+            <Link
+              to="/residentes/new"
+              className="inline-flex items-center gap-2 rounded-xl bg-primary px-4 py-2.5 text-sm font-semibold text-primary-foreground hover:bg-primary/90 transition"
+            >
+              <span className="material-symbols-outlined" style={{ fontSize: 18 }}>
+                person_add
+              </span>
+              Novo residente
+            </Link>
+          )}
         </div>
       </div>
 
       <div className="flex flex-wrap items-center gap-2 border-b border-border pb-3">
-        {dynamicTabs.map((t) => {
+        {tabs.map((t) => {
           const isActive = active === t.key;
           return (
             <button
               key={t.key}
               onClick={() => setActive(t.key)}
               className={`inline-flex items-center gap-2 rounded-full px-3.5 py-1.5 text-sm font-semibold transition ${
-                isActive
-                  ? "bg-primary-soft text-primary"
-                  : "text-muted-foreground hover:bg-muted"
+                isActive ? "bg-primary-soft text-primary" : "text-muted-foreground hover:bg-muted"
               }`}
             >
               {t.label}
               {t.count !== undefined && (
                 <span
                   className={`rounded-full px-1.5 text-[11px] font-bold ${
-                    isActive ? "bg-primary text-primary-foreground" : "bg-muted text-muted-foreground"
+                    isActive
+                      ? "bg-primary text-primary-foreground"
+                      : "bg-muted text-muted-foreground"
                   }`}
                 >
                   {t.count}
@@ -182,10 +183,32 @@ function ResidentesPage() {
         <div className="overflow-x-auto">
           {loading ? (
             <div className="flex items-center justify-center p-10">
-              <span className="material-symbols-outlined animate-spin text-primary" style={{ fontSize: 40 }}>
+              <span
+                className="material-symbols-outlined animate-spin text-primary"
+                style={{ fontSize: 40 }}
+              >
                 progress_activity
               </span>
             </div>
+          ) : isError ? (
+            <div className="p-10 text-center">
+              <p className="text-sm font-semibold text-foreground">
+                Não foi possível carregar os residentes
+              </p>
+              <p className="text-sm text-muted-foreground mt-1">{error.message}</p>
+              <button
+                onClick={() => refetch()}
+                className="mt-4 rounded-xl bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground hover:bg-primary/90 transition"
+              >
+                Tentar novamente
+              </button>
+            </div>
+          ) : residents.length === 0 ? (
+            <p className="p-10 text-center text-sm text-muted-foreground">
+              {q || active !== "all"
+                ? "Nenhum residente encontrado com esses filtros."
+                : "Nenhum residente cadastrado."}
+            </p>
           ) : (
             <table className="w-full text-sm">
               <thead>
@@ -201,15 +224,23 @@ function ResidentesPage() {
                 </tr>
               </thead>
               <tbody className="divide-y divide-border">
-                {filteredResidents.map((r) => (
+                {residents.map((r) => (
                   <tr key={r.id} className="hover:bg-muted/30 transition">
                     <td className="px-5 py-4">
                       <div className="flex items-center gap-3">
-                        <div className={`h-10 w-10 shrink-0 rounded-full flex items-center justify-center text-xs font-bold ${r.avatarCls || "bg-primary-soft text-primary"}`}>
+                        <div
+                          className={`h-10 w-10 shrink-0 rounded-full flex items-center justify-center text-xs font-bold ${r.avatarCls || "bg-primary-soft text-primary"}`}
+                        >
                           {r.initials}
                         </div>
                         <div className="min-w-0">
-                          <p className="font-semibold text-foreground truncate">{r.name}</p>
+                          <Link
+                            to="/residentes/$id"
+                            params={{ id: r.id }}
+                            className="block font-semibold text-foreground truncate hover:underline"
+                          >
+                            {r.name}
+                          </Link>
                           <p className="text-xs text-muted-foreground truncate">{r.condition}</p>
                         </div>
                       </div>
@@ -218,7 +249,10 @@ function ResidentesPage() {
                     <td className="px-3 py-4 text-muted-foreground">{r.age} anos</td>
                     <td className="px-3 py-4">
                       <span className="inline-flex items-center gap-1.5 text-foreground">
-                        <span className="material-symbols-outlined text-primary" style={{ fontSize: 18 }}>
+                        <span
+                          className="material-symbols-outlined text-primary"
+                          style={{ fontSize: 18 }}
+                        >
                           medical_services
                         </span>
                         <span className="font-semibold">{r.meds || 0}</span>
@@ -251,27 +285,39 @@ function ResidentesPage() {
                     </td>
                     <td className="px-5 py-4">
                       <div className="flex items-center justify-end gap-1">
-                        <button
-                          aria-label="Ver"
-                          className="rounded-lg p-2 text-muted-foreground hover:bg-accent hover:text-foreground transition"
-                        >
-                          <span className="material-symbols-outlined" style={{ fontSize: 20 }}>visibility</span>
-                        </button>
                         <Link
-                          to="/residentes/$id/edit"
+                          to="/residentes/$id"
                           params={{ id: r.id }}
-                          aria-label="Editar"
+                          aria-label="Ver perfil"
                           className="rounded-lg p-2 text-muted-foreground hover:bg-accent hover:text-foreground transition"
                         >
-                          <span className="material-symbols-outlined" style={{ fontSize: 20 }}>edit</span>
+                          <span className="material-symbols-outlined" style={{ fontSize: 20 }}>
+                            visibility
+                          </span>
                         </Link>
-                        <button
-                          onClick={() => setToDelete(r)}
-                          aria-label="Remover"
-                          className="rounded-lg p-2 text-muted-foreground hover:bg-destructive-soft hover:text-destructive transition"
-                        >
-                          <span className="material-symbols-outlined" style={{ fontSize: 20 }}>delete</span>
-                        </button>
+                        {canWrite && (
+                          <>
+                            <Link
+                              to="/residentes/$id/edit"
+                              params={{ id: r.id }}
+                              aria-label="Editar"
+                              className="rounded-lg p-2 text-muted-foreground hover:bg-accent hover:text-foreground transition"
+                            >
+                              <span className="material-symbols-outlined" style={{ fontSize: 20 }}>
+                                edit
+                              </span>
+                            </Link>
+                            <button
+                              onClick={() => setToDelete(r)}
+                              aria-label="Remover"
+                              className="rounded-lg p-2 text-muted-foreground hover:bg-destructive-soft hover:text-destructive transition"
+                            >
+                              <span className="material-symbols-outlined" style={{ fontSize: 20 }}>
+                                delete
+                              </span>
+                            </button>
+                          </>
+                        )}
                       </div>
                     </td>
                   </tr>
@@ -281,12 +327,16 @@ function ResidentesPage() {
           )}
         </div>
 
-        <div className="flex items-center justify-between gap-3 px-5 py-4 border-t border-border">
-          <p className="text-sm text-muted-foreground">
-            Mostrando <span className="font-semibold text-foreground">{filteredResidents.length}</span> de{" "}
-            <span className="font-semibold text-foreground">{residents.length}</span> residentes
-          </p>
-        </div>
+        {data && (
+          <TablePagination
+            page={data.page}
+            pageCount={data.pageCount}
+            total={data.total}
+            pageSize={data.pageSize}
+            onPageChange={setPage}
+            noun={{ singular: "residente", plural: "residentes" }}
+          />
+        )}
       </section>
 
       <footer className="pt-4 pb-2 text-center text-xs text-muted-foreground">
@@ -318,7 +368,9 @@ function ResidentesPage() {
               onClick={confirmDelete}
               className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
             >
-              <span className="material-symbols-outlined mr-1" style={{ fontSize: 18 }}>delete</span>
+              <span className="material-symbols-outlined mr-1" style={{ fontSize: 18 }}>
+                delete
+              </span>
               Remover
             </AlertDialogAction>
           </AlertDialogFooter>

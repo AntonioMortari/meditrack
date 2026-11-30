@@ -14,7 +14,11 @@ export class UsersRepository {
     return this.prisma.user.findUnique({ where: { email } });
   }
 
-  async findById(id: string): Promise<(User & { profile: Prisma.ProfileGetPayload<{}> | null }) | null> {
+  async findById(
+    id: string,
+  ): Promise<
+    (User & { profile: Prisma.ProfileGetPayload<object> | null }) | null
+  > {
     return this.prisma.user.findUnique({
       where: { id },
       include: { profile: true },
@@ -29,7 +33,9 @@ export class UsersRepository {
     return this.prisma.user.delete({ where: { id } });
   }
 
-  async findMany(): Promise<(User & { profile: Prisma.ProfileGetPayload<{}> | null })[]> {
+  async findMany(): Promise<
+    (User & { profile: Prisma.ProfileGetPayload<object> | null })[]
+  > {
     return this.prisma.user.findMany({
       include: { profile: true },
     });

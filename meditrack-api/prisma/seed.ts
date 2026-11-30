@@ -5,6 +5,7 @@ import { PrismaClient, Role } from '@prisma/client';
 import { Pool } from 'pg';
 import { PrismaPg } from '@prisma/adapter-pg';
 import * as bcrypt from 'bcrypt';
+import { addDays, zonedDateString, zonedTimeToUtc } from '../src/shared/time';
 
 const connectionString = `${process.env.DATABASE_URL}`;
 const pool = new Pool({ connectionString });
@@ -148,7 +149,7 @@ async function main() {
     { drug: 'Furosemida', dose: '40mg', frequency: '1x ao dia', times: ['08:30'], drugIcon: 'pill' },
   ];
 
-  const prescriptions: { id: string; residentId: string; times: string[]; adherenceTarget: number }[] = [];
+  const prescriptions: { id: string; residentId: string; times: string[]; adherenceTarget: number; residentStatus: string }[] = [];
   for (let i = 0; i < residents.length; i++) {
     const resident = residents[i];
     const count = 1 + (i % 3);
@@ -171,27 +172,29 @@ async function main() {
         residentId: resident.id,
         times: d.times,
         adherenceTarget: resident.adherenceTarget,
+        residentStatus: resident.status,
       });
     }
   }
 
   const now = new Date();
-  const today = startOfDay(now);
+  const todayStr = zonedDateString(now);
   let eventCount = 0;
   const doseRows: any[] = [];
 
   for (const presc of prescriptions) {
     for (let dayOffset = 30; dayOffset >= 0; dayOffset--) {
-      const day = new Date(today.getTime() - dayOffset * 86400000);
+      const dayStr = addDays(todayStr, -dayOffset);
       for (const time of presc.times) {
-        const [h, m] = time.split(':').map(Number);
-        const scheduledFor = new Date(day);
-        scheduledFor.setHours(h, m || 0, 0, 0);
+        // Wall-clock time in the institution's time zone, so seed doses match the scheduler's.
+        const scheduledFor = zonedTimeToUtc(dayStr, time);
 
         let status = 'pending';
         let administeredAt: Date | null = null;
 
-        if (scheduledFor.getTime() <= now.getTime()) {
+        // Residents seeded as "Atrasado" keep today's already-due doses unregistered (they really are overdue).
+        const keepOverdue = dayOffset === 0 && presc.residentStatus === 'Atrasado';
+        if (scheduledFor.getTime() <= now.getTime() && !keepOverdue) {
           const roll = Math.random();
           if (roll < presc.adherenceTarget) {
             // confirmed, possibly slightly late

@@ -81,18 +81,28 @@ export function ProfessionalForm({
   return (
     <>
       <div className="flex items-center gap-2 text-sm text-muted-foreground">
-        <Link to="/equipe" className="hover:text-foreground transition inline-flex items-center gap-1">
-          <span className="material-symbols-outlined" style={{ fontSize: 18 }}>arrow_back</span>
+        <Link
+          to="/equipe"
+          className="hover:text-foreground transition inline-flex items-center gap-1"
+        >
+          <span className="material-symbols-outlined" style={{ fontSize: 18 }}>
+            arrow_back
+          </span>
           Voltar para Equipe
         </Link>
       </div>
 
-      <form onSubmit={onSubmit} className="grid grid-cols-1 lg:grid-cols-[1fr_320px] gap-6 items-start">
+      <form
+        onSubmit={onSubmit}
+        className="grid grid-cols-1 lg:grid-cols-[1fr_320px] gap-6 items-start"
+      >
         <div className="space-y-6">
           <section className="rounded-2xl border border-border bg-card overflow-hidden">
             <header className="px-6 py-5 border-b border-border flex items-center gap-3">
               <div className="h-10 w-10 rounded-xl bg-primary-soft text-primary flex items-center justify-center">
-                <span className="material-symbols-outlined icon-fill" style={{ fontSize: 22 }}>badge</span>
+                <span className="material-symbols-outlined icon-fill" style={{ fontSize: 22 }}>
+                  badge
+                </span>
               </div>
               <div>
                 <h2 className="text-base font-bold text-foreground">Identificação</h2>
@@ -132,7 +142,9 @@ export function ProfessionalForm({
           <section className="rounded-2xl border border-border bg-card overflow-hidden">
             <header className="px-6 py-5 border-b border-border flex items-center gap-3">
               <div className="h-10 w-10 rounded-xl bg-info-soft text-info flex items-center justify-center">
-                <span className="material-symbols-outlined icon-fill" style={{ fontSize: 22 }}>contact_mail</span>
+                <span className="material-symbols-outlined icon-fill" style={{ fontSize: 22 }}>
+                  contact_mail
+                </span>
               </div>
               <div>
                 <h2 className="text-base font-bold text-foreground">Contato</h2>
@@ -164,7 +176,9 @@ export function ProfessionalForm({
           <section className="rounded-2xl border border-border bg-card overflow-hidden">
             <header className="px-6 py-5 border-b border-border flex items-center gap-3">
               <div className="h-10 w-10 rounded-xl bg-warning-soft text-warning-foreground flex items-center justify-center">
-                <span className="material-symbols-outlined icon-fill" style={{ fontSize: 22 }}>edit_note</span>
+                <span className="material-symbols-outlined icon-fill" style={{ fontSize: 22 }}>
+                  edit_note
+                </span>
               </div>
               <div>
                 <h2 className="text-base font-bold text-foreground">Observações</h2>
@@ -190,10 +204,14 @@ export function ProfessionalForm({
                 onClick={onDelete}
                 className="inline-flex items-center gap-2 rounded-xl border border-destructive/30 bg-destructive/10 px-4 py-2.5 text-sm font-semibold text-destructive hover:bg-destructive/15 transition"
               >
-                <span className="material-symbols-outlined" style={{ fontSize: 18 }}>delete</span>
+                <span className="material-symbols-outlined" style={{ fontSize: 18 }}>
+                  delete
+                </span>
                 Remover profissional
               </button>
-            ) : <span />}
+            ) : (
+              <span />
+            )}
             <div className="flex items-center gap-3">
               <Link
                 to="/equipe"
@@ -205,7 +223,9 @@ export function ProfessionalForm({
                 type="submit"
                 className="inline-flex items-center gap-2 rounded-xl bg-primary px-4 py-2.5 text-sm font-semibold text-primary-foreground hover:opacity-90 transition"
               >
-                <span className="material-symbols-outlined" style={{ fontSize: 18 }}>save</span>
+                <span className="material-symbols-outlined" style={{ fontSize: 18 }}>
+                  save
+                </span>
                 {mode === "edit" ? "Salvar alterações" : "Salvar profissional"}
               </button>
             </div>
@@ -213,7 +233,9 @@ export function ProfessionalForm({
         </div>
 
         <aside className="rounded-2xl border border-border bg-card p-5 lg:sticky lg:top-6 space-y-4">
-          <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Pré-visualização</p>
+          <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+            Pré-visualização
+          </p>
           <div className="flex items-center gap-3">
             <div className="h-14 w-14 rounded-full bg-gradient-to-br from-primary to-info flex items-center justify-center text-primary-foreground font-bold">
               {initials || "?"}
@@ -222,24 +244,32 @@ export function ProfessionalForm({
               <p className="text-base font-bold text-foreground truncate">
                 {values.name || "Nome do profissional"}
               </p>
-              <p className="text-xs text-muted-foreground truncate">
-                {values.role || "Função"}
-              </p>
+              <p className="text-xs text-muted-foreground truncate">{values.role || "Função"}</p>
             </div>
           </div>
 
           <div className="space-y-2 text-sm">
             <div className="flex items-center gap-2 text-muted-foreground">
-              <span className="material-symbols-outlined" style={{ fontSize: 18 }}>badge</span>
+              <span className="material-symbols-outlined" style={{ fontSize: 18 }}>
+                badge
+              </span>
               <span className="text-foreground truncate">{values.registry || "Sem registro"}</span>
             </div>
             <div className="flex items-center gap-2 text-muted-foreground">
-              <span className="material-symbols-outlined" style={{ fontSize: 18 }}>mail</span>
-              <span className="text-foreground truncate">{values.email || "email@exemplo.com"}</span>
+              <span className="material-symbols-outlined" style={{ fontSize: 18 }}>
+                mail
+              </span>
+              <span className="text-foreground truncate">
+                {values.email || "email@exemplo.com"}
+              </span>
             </div>
             <div className="flex items-center gap-2 text-muted-foreground">
-              <span className="material-symbols-outlined" style={{ fontSize: 18 }}>call</span>
-              <span className="text-foreground tabular-nums">{values.phone || "(00) 00000-0000"}</span>
+              <span className="material-symbols-outlined" style={{ fontSize: 18 }}>
+                call
+              </span>
+              <span className="text-foreground tabular-nums">
+                {values.phone || "(00) 00000-0000"}
+              </span>
             </div>
           </div>
 

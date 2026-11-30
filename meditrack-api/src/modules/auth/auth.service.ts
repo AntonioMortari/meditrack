@@ -1,21 +1,31 @@
-import { HttpException, HttpStatus, Injectable, UnauthorizedException } from '@nestjs/common';
+import {
+  HttpException,
+  HttpStatus,
+  Injectable,
+  UnauthorizedException,
+} from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
 import { randomUUID } from 'crypto';
 import * as bcrypt from 'bcrypt';
 import { UsersRepository } from '../users/repositories/users.repository';
-import { CacheService } from '../../infra/cache/cache.service';
 import { LoginDto } from './dto/login.dto';
 import { LastAccessService } from './last-access.service';
+import {
+  LoginAttemptsService,
+  LOGIN_MAX_FAILURES,
+  LOGIN_WINDOW_SECONDS,
+} from './login-attempts.service';
+import { TokenRevocationService } from './token-revocation.service';
 
-export const LOGIN_MAX_FAILURES = 5;
-export const LOGIN_WINDOW_SECONDS = 15 * 60;
+export { LOGIN_MAX_FAILURES, LOGIN_WINDOW_SECONDS };
 
 @Injectable()
 export class AuthService {
   constructor(
     private usersRepository: UsersRepository,
     private jwtService: JwtService,
-    private cache: CacheService,
+    private loginAttempts: LoginAttemptsService,
+    private tokenRevocation: TokenRevocationService,
     private lastAccess: LastAccessService,
   ) {}
 
@@ -29,23 +39,24 @@ export class AuthService {
   }
 
   async login(loginDto: LoginDto, ip = 'unknown') {
-    const failKey = `login:fail:${ip}:${String(loginDto.email).toLowerCase()}`;
+    const email = String(loginDto.email);
 
-    if ((await this.cache.counter(failKey)) >= LOGIN_MAX_FAILURES) {
-      const retryAfter = Math.max(await this.cache.ttl(failKey), 1);
+    const retryAfter = this.loginAttempts.retryAfter(ip, email);
+    if (retryAfter > 0) {
       throw new HttpException(
         `Too many login attempts. Try again in ${retryAfter} seconds`,
         HttpStatus.TOO_MANY_REQUESTS,
+        { cause: { retryAfter } },
       );
     }
 
     const user = await this.validateUser(loginDto.email, loginDto.password);
     if (!user) {
-      await this.cache.incr(failKey, LOGIN_WINDOW_SECONDS);
+      this.loginAttempts.registerFailure(ip, email);
       throw new UnauthorizedException('Invalid credentials');
     }
 
-    await this.cache.del(failKey);
+    this.loginAttempts.reset(ip, email);
     this.lastAccess.touch(user.id);
 
     const payload = { email: user.email, sub: user.id, role: user.role };
@@ -55,9 +66,8 @@ export class AuthService {
   }
 
   async logout(jti?: string, exp?: number) {
-    if (jti && exp) {
-      const ttl = exp - Math.floor(Date.now() / 1000);
-      if (ttl > 0) await this.cache.setFlag(`revoked:${jti}`, ttl);
+    if (jti && exp && exp > Math.floor(Date.now() / 1000)) {
+      await this.tokenRevocation.revoke(jti, exp);
     }
     return { success: true };
   }

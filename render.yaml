@@ -5,21 +5,17 @@ services:
     dockerfilePath: ./meditrack-api/Dockerfile
     dockerContext: ./meditrack-api
     plan: free
+    healthCheckPath: /health
+    autoDeploy: true
     envVars:
+      # Postgres connection string (add ?sslmode=require for managed databases).
       - key: DATABASE_URL
         sync: false
       - key: JWT_SECRET
         sync: false
+      # Origin of the web app, e.g. https://meditrack-dash.<account>.workers.dev
       - key: CORS_ORIGIN
         sync: false
-      - key: REDIS_URL
-        fromService:
-          type: keyvalue
-          name: meditrack-redis
-          property: connectionString
-
-  - type: keyvalue
-    name: meditrack-redis
-    plan: free
-    maxmemoryPolicy: allkeys-lru
-    ipAllowList: [] # only reachable from services in the same Render account/region
+      # One reverse-proxy hop (Render) between the client and the API.
+      - key: TRUST_PROXY
+        value: "1"

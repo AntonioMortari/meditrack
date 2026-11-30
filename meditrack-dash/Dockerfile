@@ -1,3 +1,4 @@
+# LOCAL DEMO ONLY (used by docker compose). Production deploys to Cloudflare Workers via `wrangler`; see README.
 FROM node:20-alpine
 WORKDIR /app
 

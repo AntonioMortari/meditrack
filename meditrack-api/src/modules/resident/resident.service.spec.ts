@@ -1,68 +1,108 @@
 import { NotFoundException } from '@nestjs/common';
-import { ResidentService } from './resident.service';
-import { makeCache } from '../../infra/cache/fake-redis';
-import { CacheKeys } from '../../infra/cache/cache-keys';
+import { ResidentService, ageFromBirthDate } from './resident.service';
 
-describe('ResidentService caching', () => {
+describe('ageFromBirthDate', () => {
+  it('counts completed years only', () => {
+    const now = new Date('2026-06-10T12:00:00Z');
+    expect(ageFromBirthDate(new Date('1950-06-10T00:00:00Z'), now)).toBe(76);
+    expect(ageFromBirthDate(new Date('1950-06-11T12:00:00Z'), now)).toBe(75);
+  });
+});
+
+describe('ResidentService', () => {
   const row = {
     id: 'r1',
     name: 'Ana',
     status: 'Em dia',
+    age: 80,
+    birthDate: null,
     prescriptions: [{ status: 'Ativa', times: ['08:00'] }],
     doseEvents: [{ status: 'confirmed' }, { status: 'late' }],
   };
   const setup = () => {
-    const { cache } = makeCache();
     const repo = {
-      findAllWithStats: jest.fn().mockResolvedValue([row]),
-      findById: jest.fn().mockResolvedValue({ id: 'r1', name: 'Ana' }),
+      findPageWithStats: jest.fn().mockResolvedValue([row]),
+      count: jest.fn().mockResolvedValue(1),
+      countByStatus: jest.fn().mockResolvedValue({ 'Em dia': 1, Atrasado: 2 }),
+      options: jest.fn().mockResolvedValue([{ id: 'r1', name: 'Ana' }]),
+      findById: jest
+        .fn()
+        .mockResolvedValue({ id: 'r1', name: 'Ana', age: 80, birthDate: null }),
       create: jest.fn().mockResolvedValue({ id: 'r2' }),
       update: jest.fn().mockResolvedValue({ id: 'r1' }),
-      remove: jest.fn().mockResolvedValue({ id: 'r1' }),
     } as any;
-    return { cache, repo, service: new ResidentService(repo, cache) };
+    return { repo, service: new ResidentService(repo) };
   };
 
-  it('caches the stats query but still derives per-request fields', async () => {
+  it('returns a page with derived per-resident fields and global stats', async () => {
     const { service, repo } = setup();
-    const first = await service.findAll();
-    const second = await service.findAll();
-    expect(repo.findAllWithStats).toHaveBeenCalledTimes(1);
-    expect(first[0]).toMatchObject({ meds: 1, adherence: 50 });
-    expect(second[0]).toHaveProperty('nextDose');
-    expect(second[0]).not.toHaveProperty('prescriptions');
+    const res = await service.findAll({
+      page: 2,
+      pageSize: 5,
+      q: 'an',
+      status: 'Em dia',
+    });
+    expect(repo.findPageWithStats).toHaveBeenCalledWith(
+      expect.objectContaining({ q: 'an', status: 'Em dia', skip: 5, take: 5 }),
+    );
+    expect(res.items[0]).toMatchObject({ meds: 1, adherence: 50 });
+    expect(res.items[0]).toHaveProperty('nextDose');
+    expect(res.items[0]).not.toHaveProperty('prescriptions');
+    expect(res.stats).toEqual({
+      total: 3,
+      byStatus: { 'Em dia': 1, Atrasado: 2 },
+    });
   });
 
-  it('caches findOne and does not cache a missing resident', async () => {
+  it('findOne 404s when missing', async () => {
     const { service, repo } = setup();
-    await service.findOne('r1');
-    await service.findOne('r1');
-    expect(repo.findById).toHaveBeenCalledTimes(1);
-
     repo.findById.mockResolvedValue(null);
-    await expect(service.findOne('x')).rejects.toBeInstanceOf(NotFoundException);
-    await expect(service.findOne('x')).rejects.toBeInstanceOf(NotFoundException);
-    expect(repo.findById).toHaveBeenCalledTimes(3);
+    await expect(service.findOne('x')).rejects.toBeInstanceOf(
+      NotFoundException,
+    );
   });
 
-  it.each(['create', 'update', 'remove'] as const)(
-    '%s invalidates stats, prescriptions and reports',
-    async (op) => {
-      const { service, cache } = setup();
-      const keys = [
-        CacheKeys.residentsStats,
-        CacheKeys.resident('r1'),
-        CacheKeys.prescriptionsList,
-        CacheKeys.prescription('p1'),
-        CacheKeys.reportsDashboard,
-        CacheKeys.reportsSummary('30', 'r1', 'all'),
-      ];
-      for (const k of keys) await cache.set(k, 1, 60);
-      await (service as any)[op](op === 'create' ? {} : 'r1', {});
-      for (const k of keys) {
-        if (op === 'create' && k === CacheKeys.resident('r1')) continue;
-        expect(await cache.get(k)).toBeNull();
-      }
-    },
-  );
+  it('persists clinical fields and derives age from birthDate', async () => {
+    const { service, repo } = setup();
+    await service.create({
+      name: 'Ana',
+      room: '1',
+      birthDate: '1950-01-01',
+      allergies: 'Dipirona',
+      emergencyContact: 'Filho',
+    });
+    const arg = repo.create.mock.calls[0][0];
+    expect(arg.birthDate).toBeInstanceOf(Date);
+    expect(arg.age).toBeGreaterThanOrEqual(75);
+    expect(arg.allergies).toBe('Dipirona');
+    expect(arg.emergencyContact).toBe('Filho');
+  });
+
+  it('derives initials from the name when the client omits them', async () => {
+    const { service, repo } = setup();
+    await service.create({
+      name: 'maria aparecida silva',
+      room: '1',
+      age: 70,
+    });
+    expect(repo.create.mock.calls[0][0].initials).toBe('MA');
+  });
+
+  it('clears birthDate when null is sent on update, without touching age', async () => {
+    const { service, repo } = setup();
+    await service.update('r1', { birthDate: null });
+    const arg = repo.update.mock.calls[0][1];
+    expect(arg.birthDate).toBeNull();
+    expect(arg).not.toHaveProperty('age');
+  });
+
+  it('shows a live age when the resident has a birth date', async () => {
+    const { service, repo } = setup();
+    repo.findById.mockResolvedValue({
+      id: 'r1',
+      age: 1,
+      birthDate: new Date('1950-01-01'),
+    });
+    expect((await service.findOne('r1')).age).toBeGreaterThanOrEqual(75);
+  });
 });

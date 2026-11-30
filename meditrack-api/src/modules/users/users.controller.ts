@@ -1,5 +1,15 @@
-import { Controller, Get, Request, UseGuards } from '@nestjs/common';
+import { Audit } from '../audit/audit.decorator';
+import {
+  Body,
+  Controller,
+  Get,
+  Patch,
+  Request,
+  UseGuards,
+} from '@nestjs/common';
+import { Throttle } from '@nestjs/throttler';
 import { UsersService } from './users.service';
+import { ChangePasswordDto } from './dto/change-password.dto';
 import { JwtAuthGuard } from '../../shared/guards/jwt-auth.guard';
 
 @Controller('users')
@@ -10,5 +20,14 @@ export class UsersController {
   @Get('me')
   getProfile(@Request() req: any) {
     return this.usersService.getProfile(req.user.id);
+  }
+
+  // Tighter limit: this endpoint verifies the current password, so it must not be brute-forceable.
+  @UseGuards(JwtAuthGuard)
+  @Throttle({ default: { limit: 5, ttl: 60_000 } })
+  @Audit({ action: 'auth.password_change', entity: 'Auth' })
+  @Patch('me/password')
+  changePassword(@Request() req: any, @Body() dto: ChangePasswordDto) {
+    return this.usersService.changePassword(req.user.id, dto);
   }
 }

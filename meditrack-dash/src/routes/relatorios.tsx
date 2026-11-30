@@ -1,14 +1,9 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { toast } from "sonner";
 import { AdminShell } from "@/components/AdminShell";
 import { FormSelect } from "@/components/FormSelect";
-import {
-  getReportsSummary,
-  getResidents,
-  getPrescriptions,
-  type ReportsSummary,
-} from "@/lib/api";
+import { useDrugs, useReports, useResidentOptions } from "@/lib/queries";
 import { exportTablePdf } from "@/lib/pdf";
 import { requireAuth } from "@/lib/auth";
 
@@ -33,10 +28,20 @@ const toneMap: Record<Tone, string> = {
   info: "bg-info-soft text-info",
 };
 
-function FilterField({ label, icon, children }: { label: string; icon: string; children: React.ReactNode }) {
+function FilterField({
+  label,
+  icon,
+  children,
+}: {
+  label: string;
+  icon: string;
+  children: React.ReactNode;
+}) {
   return (
     <div className="min-w-0">
-      <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground mb-1.5">{label}</p>
+      <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground mb-1.5">
+        {label}
+      </p>
       <div className="relative">
         <span
           className="material-symbols-outlined absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground pointer-events-none"
@@ -71,36 +76,21 @@ function RelatoriosPage() {
   const [residentId, setResidentId] = useState("all");
   const [drug, setDrug] = useState("all");
 
-  const [residentOptions, setResidentOptions] = useState<{ id: string; name: string }[]>([]);
-  const [drugOptions, setDrugOptions] = useState<string[]>([]);
-  const [data, setData] = useState<ReportsSummary | null>(null);
-  const [loading, setLoading] = useState(true);
+  const { data: residentOptions = [] } = useResidentOptions();
+  const { data: drugOptions = [] } = useDrugs();
+  const {
+    data,
+    isPending: loading,
+    isError,
+    error,
+    refetch,
+  } = useReports({ period, residentId, drug });
 
-  useEffect(() => {
-    getResidents()
-      .then((rs: any[]) => setResidentOptions(rs.map((r) => ({ id: r.id, name: r.name }))))
-      .catch(() => {});
-    getPrescriptions()
-      .then((ps: any[]) => setDrugOptions(Array.from(new Set(ps.map((p) => p.drug))).sort()))
-      .catch(() => {});
-  }, []);
-
-  const fetchData = (notify = false) => {
-    setLoading(true);
-    getReportsSummary({ period, residentId, drug })
-      .then((d) => {
-        setData(d);
-        if (notify) toast.success("Relatório gerado com sucesso");
-      })
-      .catch((err) => toast.error(err.message || "Falha ao gerar relatório"))
-      .finally(() => setLoading(false));
+  const handleGenerate = async () => {
+    const result = await refetch();
+    if (result.isError) toast.error(result.error.message);
+    else toast.success("Relatório atualizado");
   };
-
-  // Re-fetch whenever filters change (filters are live).
-  useEffect(() => {
-    fetchData();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [period, residentId, drug]);
 
   const clearFilters = () => {
     setPeriod(DEFAULT_PERIOD);
@@ -113,9 +103,12 @@ function RelatoriosPage() {
       toast.error("Não há dados para exportar");
       return;
     }
-    const periodLabel = period === "30" ? "Últimos 30 dias" : period === "month" ? "Este mês" : "Últimos 7 dias";
+    const periodLabel =
+      period === "30" ? "Últimos 30 dias" : period === "month" ? "Este mês" : "Últimos 7 dias";
     const residentLabel =
-      residentId === "all" ? "Todos" : residentOptions.find((r) => r.id === residentId)?.name ?? "—";
+      residentId === "all"
+        ? "Todos"
+        : (residentOptions.find((r) => r.id === residentId)?.name ?? "—");
     exportTablePdf({
       title: "Relatório de Adesão",
       subtitle: "Análise de aderência aos tratamentos prescritos",
@@ -130,7 +123,15 @@ function RelatoriosPage() {
         { label: "Com atraso", value: String(data.kpis.late) },
       ],
       head: ["Residente", "Quarto", "Programadas", "Confirmadas", "Puladas", "Atraso", "Taxa (%)"],
-      body: data.residents.map((r) => [r.name, r.room, r.programmed, r.confirmed, r.skipped, r.delayed, r.rate]),
+      body: data.residents.map((r) => [
+        r.name,
+        r.room,
+        r.programmed,
+        r.confirmed,
+        r.skipped,
+        r.delayed,
+        r.rate,
+      ]),
     });
     toast.success("PDF gerado com sucesso");
   };
@@ -142,7 +143,10 @@ function RelatoriosPage() {
   const periodLabel = period === "30" ? "30 dias" : period === "month" ? "este mês" : "7 dias";
 
   return (
-    <AdminShell title="Relatórios de Adesão" subtitle="Análise de aderência aos tratamentos prescritos">
+    <AdminShell
+      title="Relatórios de Adesão"
+      subtitle="Análise de aderência aos tratamentos prescritos"
+    >
       <section className="rounded-2xl border border-border bg-card p-5">
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
           <FilterField label="Período" icon="calendar_today">
@@ -186,21 +190,27 @@ function RelatoriosPage() {
             onClick={clearFilters}
             className="inline-flex items-center gap-2 rounded-xl border border-border bg-background px-4 py-2 text-sm font-semibold text-foreground hover:bg-muted transition"
           >
-            <span className="material-symbols-outlined" style={{ fontSize: 18 }}>filter_alt_off</span>
+            <span className="material-symbols-outlined" style={{ fontSize: 18 }}>
+              filter_alt_off
+            </span>
             Limpar filtros
           </button>
           <button
-            onClick={() => fetchData(true)}
+            onClick={handleGenerate}
             className="inline-flex items-center gap-2 rounded-xl bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground hover:opacity-90 transition"
           >
-            <span className="material-symbols-outlined" style={{ fontSize: 18 }}>summarize</span>
+            <span className="material-symbols-outlined" style={{ fontSize: 18 }}>
+              summarize
+            </span>
             Gerar relatório
           </button>
           <button
             onClick={handleExport}
             className="inline-flex items-center gap-2 rounded-xl border border-border bg-background px-4 py-2 text-sm font-semibold text-foreground hover:bg-muted transition"
           >
-            <span className="material-symbols-outlined text-destructive" style={{ fontSize: 18 }}>picture_as_pdf</span>
+            <span className="material-symbols-outlined text-destructive" style={{ fontSize: 18 }}>
+              picture_as_pdf
+            </span>
             Exportar PDF
           </button>
         </div>
@@ -208,10 +218,26 @@ function RelatoriosPage() {
 
       {loading ? (
         <div className="flex items-center justify-center p-20">
-          <span className="material-symbols-outlined animate-spin text-primary" style={{ fontSize: 40 }}>
+          <span
+            className="material-symbols-outlined animate-spin text-primary"
+            style={{ fontSize: 40 }}
+          >
             progress_activity
           </span>
         </div>
+      ) : isError ? (
+        <section className="rounded-2xl border border-border bg-card p-10 text-center">
+          <h2 className="text-base font-bold text-foreground">
+            Não foi possível gerar o relatório
+          </h2>
+          <p className="text-sm text-muted-foreground mt-1">{error.message}</p>
+          <button
+            onClick={() => refetch()}
+            className="mt-4 rounded-xl bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground hover:bg-primary/90 transition"
+          >
+            Tentar novamente
+          </button>
+        </section>
       ) : (
         <>
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
@@ -254,11 +280,15 @@ function RelatoriosPage() {
           <section className="rounded-2xl border border-border bg-card overflow-hidden">
             <header className="px-6 py-5 border-b border-border">
               <h2 className="text-base font-bold text-foreground">Adesão Diária ({periodLabel})</h2>
-              <p className="text-xs text-muted-foreground">Percentual de doses confirmadas por dia</p>
+              <p className="text-xs text-muted-foreground">
+                Percentual de doses confirmadas por dia
+              </p>
             </header>
             <div className="p-6">
               {daily.length === 0 ? (
-                <p className="text-center text-sm text-muted-foreground py-10">Sem dados no período.</p>
+                <p className="text-center text-sm text-muted-foreground py-10">
+                  Sem dados no período.
+                </p>
               ) : (
                 <div
                   className="grid gap-2 items-end h-56"
@@ -268,7 +298,10 @@ function RelatoriosPage() {
                     const heightPct = (d.value / maxDaily) * 100;
                     const tone = rateBarClass(d.value);
                     return (
-                      <div key={`${d.date}-${i}`} className="flex flex-col items-center gap-2 h-full">
+                      <div
+                        key={`${d.date}-${i}`}
+                        className="flex flex-col items-center gap-2 h-full"
+                      >
                         <div className="flex-1 w-full flex items-end">
                           <div
                             className={`w-full rounded-t-lg ${tone} transition-all`}
@@ -277,9 +310,13 @@ function RelatoriosPage() {
                           />
                         </div>
                         {daily.length <= 10 && (
-                          <span className="text-xs font-bold text-foreground tabular-nums">{d.value}%</span>
+                          <span className="text-xs font-bold text-foreground tabular-nums">
+                            {d.value}%
+                          </span>
                         )}
-                        <span className="text-[10px] font-semibold text-muted-foreground">{d.day}</span>
+                        <span className="text-[10px] font-semibold text-muted-foreground">
+                          {d.day}
+                        </span>
                       </div>
                     );
                   })}
@@ -292,13 +329,20 @@ function RelatoriosPage() {
             <header className="px-6 py-5 border-b border-border flex flex-wrap items-center justify-between gap-3">
               <div>
                 <h2 className="text-base font-bold text-foreground">Adesão por Residente</h2>
-                <p className="text-xs text-muted-foreground">{residents.length} residentes no período</p>
+                <p className="text-xs text-muted-foreground">
+                  {residents.length} residentes no período
+                </p>
               </div>
               <button
                 onClick={handleExport}
                 className="inline-flex items-center gap-2 rounded-xl border border-border bg-background px-3.5 py-2 text-sm font-semibold text-foreground hover:bg-muted transition"
               >
-                <span className="material-symbols-outlined text-destructive" style={{ fontSize: 18 }}>picture_as_pdf</span>
+                <span
+                  className="material-symbols-outlined text-destructive"
+                  style={{ fontSize: 18 }}
+                >
+                  picture_as_pdf
+                </span>
                 Exportar PDF
               </button>
             </header>
@@ -313,13 +357,18 @@ function RelatoriosPage() {
                     <th className="text-right font-semibold px-3 py-3">Conf.</th>
                     <th className="text-right font-semibold px-3 py-3">Puladas</th>
                     <th className="text-right font-semibold px-3 py-3">Atraso</th>
-                    <th className="text-left font-semibold px-6 py-3 min-w-[220px]">Taxa de adesão</th>
+                    <th className="text-left font-semibold px-6 py-3 min-w-[220px]">
+                      Taxa de adesão
+                    </th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-border">
                   {residents.length === 0 ? (
                     <tr>
-                      <td colSpan={7} className="px-6 py-10 text-center text-sm text-muted-foreground">
+                      <td
+                        colSpan={7}
+                        className="px-6 py-10 text-center text-sm text-muted-foreground"
+                      >
                         Sem dados de adesão no período.
                       </td>
                     </tr>
@@ -337,16 +386,29 @@ function RelatoriosPage() {
                             </div>
                           </td>
                           <td className="px-3 py-3 text-foreground">{r.room}</td>
-                          <td className="px-3 py-3 text-right tabular-nums text-foreground">{r.programmed}</td>
-                          <td className="px-3 py-3 text-right tabular-nums text-foreground">{r.confirmed}</td>
-                          <td className="px-3 py-3 text-right tabular-nums text-foreground">{r.skipped}</td>
-                          <td className="px-3 py-3 text-right tabular-nums text-foreground">{r.delayed}</td>
+                          <td className="px-3 py-3 text-right tabular-nums text-foreground">
+                            {r.programmed}
+                          </td>
+                          <td className="px-3 py-3 text-right tabular-nums text-foreground">
+                            {r.confirmed}
+                          </td>
+                          <td className="px-3 py-3 text-right tabular-nums text-foreground">
+                            {r.skipped}
+                          </td>
+                          <td className="px-3 py-3 text-right tabular-nums text-foreground">
+                            {r.delayed}
+                          </td>
                           <td className="px-6 py-3">
                             <div className="flex items-center gap-3">
                               <div className="flex-1 h-2 rounded-full bg-muted overflow-hidden">
-                                <div className={`h-full ${rateBarClass(r.rate)} rounded-full`} style={{ width: `${r.rate}%` }} />
+                                <div
+                                  className={`h-full ${rateBarClass(r.rate)} rounded-full`}
+                                  style={{ width: `${r.rate}%` }}
+                                />
                               </div>
-                              <span className={`text-xs font-bold tabular-nums px-2 py-0.5 rounded-full ${toneMap[tone]}`}>
+                              <span
+                                className={`text-xs font-bold tabular-nums px-2 py-0.5 rounded-full ${toneMap[tone]}`}
+                              >
                                 {r.rate}%
                               </span>
                             </div>
@@ -366,7 +428,13 @@ function RelatoriosPage() {
 }
 
 function KpiCard({
-  label, icon, tone, value, hint, hintIcon, hintTone,
+  label,
+  icon,
+  tone,
+  value,
+  hint,
+  hintIcon,
+  hintTone,
 }: {
   label: string;
   icon: string;
@@ -377,22 +445,33 @@ function KpiCard({
   hintTone?: "success" | "warning" | "muted" | "danger";
 }) {
   const hintColor =
-    hintTone === "success" ? "text-success"
-    : hintTone === "warning" ? "text-warning"
-    : hintTone === "danger" ? "text-destructive"
-    : "text-muted-foreground";
+    hintTone === "success"
+      ? "text-success"
+      : hintTone === "warning"
+        ? "text-warning"
+        : hintTone === "danger"
+          ? "text-destructive"
+          : "text-muted-foreground";
   return (
     <div className="rounded-2xl border border-border bg-card p-5">
       <div className="flex items-start justify-between gap-3">
-        <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">{label}</p>
-        <div className={`h-9 w-9 rounded-xl flex items-center justify-center shrink-0 ${toneMap[tone]}`}>
-          <span className="material-symbols-outlined icon-fill" style={{ fontSize: 20 }}>{icon}</span>
+        <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+          {label}
+        </p>
+        <div
+          className={`h-9 w-9 rounded-xl flex items-center justify-center shrink-0 ${toneMap[tone]}`}
+        >
+          <span className="material-symbols-outlined icon-fill" style={{ fontSize: 20 }}>
+            {icon}
+          </span>
         </div>
       </div>
       <p className="mt-3 text-3xl font-bold text-foreground tabular-nums">{value}</p>
       <div className="mt-1.5 flex items-center gap-1 text-xs">
         {hintIcon && (
-          <span className={`material-symbols-outlined ${hintColor}`} style={{ fontSize: 14 }}>{hintIcon}</span>
+          <span className={`material-symbols-outlined ${hintColor}`} style={{ fontSize: 14 }}>
+            {hintIcon}
+          </span>
         )}
         <span className={`font-semibold ${hintColor}`}>{hint}</span>
       </div>

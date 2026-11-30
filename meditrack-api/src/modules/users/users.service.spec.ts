@@ -1,23 +1,65 @@
-import { NotFoundException } from '@nestjs/common';
+import { BadRequestException, NotFoundException } from '@nestjs/common';
+import * as bcrypt from 'bcrypt';
 import { UsersService } from './users.service';
-import { makeCache } from '../../infra/cache/fake-redis';
 
 describe('UsersService', () => {
   const setup = (user: any) => {
-    const { cache } = makeCache();
     const repo = { findById: jest.fn().mockResolvedValue(user) } as any;
-    return { repo, service: new UsersService(repo, cache) };
+    return { repo, service: new UsersService(repo) };
   };
 
-  it('caches the profile and never exposes the password', async () => {
-    const { service, repo } = setup({ id: 'u1', password: 'hash', profile: null });
+  it('never exposes the password', async () => {
+    const { service } = setup({ id: 'u1', password: 'hash', profile: null });
     expect(await service.getProfile('u1')).not.toHaveProperty('password');
-    expect(await service.getProfile('u1')).not.toHaveProperty('password');
-    expect(repo.findById).toHaveBeenCalledTimes(1);
   });
 
   it('throws NotFound for unknown users', async () => {
     const { service } = setup(null);
-    await expect(service.getProfile('x')).rejects.toBeInstanceOf(NotFoundException);
+    await expect(service.getProfile('x')).rejects.toBeInstanceOf(
+      NotFoundException,
+    );
+  });
+
+  describe('changePassword', () => {
+    const withPassword = async () => {
+      const user = {
+        id: 'u1',
+        password: await bcrypt.hash('old-password', 4),
+        profile: null,
+      };
+      const repo = {
+        findById: jest.fn().mockResolvedValue(user),
+        update: jest.fn().mockResolvedValue({}),
+      } as any;
+      return { repo, service: new UsersService(repo) };
+    };
+
+    it('stores a new hash and clears mustChangePassword', async () => {
+      const { service, repo } = await withPassword();
+      await service.changePassword('u1', {
+        currentPassword: 'old-password',
+        newPassword: 'new-password-1',
+      });
+      const data = repo.update.mock.calls[0][1];
+      expect(data.mustChangePassword).toBe(false);
+      expect(await bcrypt.compare('new-password-1', data.password)).toBe(true);
+    });
+
+    it('rejects a wrong current password and a reused one', async () => {
+      const { service, repo } = await withPassword();
+      await expect(
+        service.changePassword('u1', {
+          currentPassword: 'nope-nope',
+          newPassword: 'new-password-1',
+        }),
+      ).rejects.toBeInstanceOf(BadRequestException);
+      await expect(
+        service.changePassword('u1', {
+          currentPassword: 'old-password',
+          newPassword: 'old-password',
+        }),
+      ).rejects.toBeInstanceOf(BadRequestException);
+      expect(repo.update).not.toHaveBeenCalled();
+    });
   });
 });

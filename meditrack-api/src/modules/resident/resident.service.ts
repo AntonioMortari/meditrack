@@ -1,39 +1,81 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { ResidentsRepository } from './repositories/residents.repository';
-import { CacheService } from '../../infra/cache/cache.service';
-import { CacheKeys, CachePrefix, CacheTtl } from '../../infra/cache/cache-keys';
+import { paginated, resolvePage } from '../../shared/pagination/pagination';
+import { CreateResidentDto } from './dto/create-resident.dto';
+import { UpdateResidentDto } from './dto/update-resident.dto';
+import { ListResidentsQueryDto } from './dto/list-residents-query.dto';
+
+export function ageFromBirthDate(birthDate: Date, now = new Date()): number {
+  let age = now.getFullYear() - birthDate.getFullYear();
+  const m = now.getMonth() - birthDate.getMonth();
+  if (m < 0 || (m === 0 && now.getDate() < birthDate.getDate())) age--;
+  return Math.max(0, age);
+}
+
+export function initialsOf(name: string): string {
+  return name
+    .trim()
+    .split(/\s+/)
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((p) => p[0]?.toUpperCase() ?? '')
+    .join('');
+}
+
+/** Turns the DTO into Prisma input: parses `birthDate` and keeps `age` consistent with it. */
+function toPersistence(data: CreateResidentDto | UpdateResidentDto) {
+  const { birthDate, ...rest } = data;
+  const out: Record<string, unknown> = { ...rest };
+  if (birthDate !== undefined) {
+    if (birthDate === null || birthDate === '') {
+      out.birthDate = null;
+    } else {
+      const parsed = new Date(birthDate);
+      out.birthDate = parsed;
+      out.age = ageFromBirthDate(parsed);
+    }
+  }
+  return out;
+}
 
 @Injectable()
 export class ResidentService {
-  constructor(
-    private residentsRepository: ResidentsRepository,
-    private cache: CacheService,
-  ) {}
+  constructor(private residentsRepository: ResidentsRepository) {}
 
-  // Prescriptions and reports embed resident data, so resident writes invalidate them too.
-  private async invalidate(id?: string) {
-    await this.cache.del(CacheKeys.residentsStats, ...(id ? [CacheKeys.resident(id)] : []));
-    await this.cache.delByPrefix(CachePrefix.prescriptions);
-    await this.cache.delByPrefix(CachePrefix.reports);
+  /** Age shown to clients follows the birth date when there is one. */
+  private withLiveAge<T extends { birthDate: Date | null; age: number }>(
+    r: T,
+  ): T {
+    return r.birthDate ? { ...r, age: ageFromBirthDate(r.birthDate) } : r;
   }
 
-  async findAll() {
-    // Only the query is cached; nextDose depends on the current time.
-    const residents =
-      (await this.cache.getOrSet(CacheKeys.residentsStats, CacheTtl.residentsStats, () => {
-        const since = new Date(Date.now() - 30 * 86400000);
-        return this.residentsRepository.findAllWithStats(since);
-      })) ?? [];
+  async findAll(query: ListResidentsQueryDto = {}) {
+    const { page, pageSize, skip, take } = resolvePage(query);
+    const filter = { q: query.q, status: query.status };
+    const since = new Date(Date.now() - 30 * 86400000);
+
+    const [residents, total, byStatus] = await Promise.all([
+      this.residentsRepository.findPageWithStats({
+        ...filter,
+        since,
+        skip,
+        take,
+      }),
+      this.residentsRepository.count(filter),
+      this.residentsRepository.countByStatus(),
+    ]);
     const now = new Date();
     const nowMinutes = now.getHours() * 60 + now.getMinutes();
 
-    return residents.map((r) => {
+    const items = residents.map((r) => {
       const active = r.prescriptions.filter((p) => p.status === 'Ativa');
       const meds = active.length;
 
       const due = r.doseEvents;
       const confirmed = due.filter((e) => e.status === 'confirmed').length;
-      const adherence = due.length ? Math.round((confirmed / due.length) * 100) : 0;
+      const adherence = due.length
+        ? Math.round((confirmed / due.length) * 100)
+        : 0;
 
       // Next dose: earliest upcoming time today among active prescriptions
       const times = active
@@ -61,36 +103,50 @@ export class ResidentService {
         nextDoseHint = 'late';
       }
 
-      const { prescriptions, doseEvents, ...rest } = r as any;
-      return { ...rest, meds, adherence, nextDose, nextDoseHint };
+      const { prescriptions, doseEvents, ...rest } = r;
+      return {
+        ...this.withLiveAge(rest),
+        meds,
+        adherence,
+        nextDose,
+        nextDoseHint,
+      };
     });
+
+    const allCount = Object.values(byStatus).reduce((a, b) => a + b, 0);
+    return {
+      ...paginated(items, total, page, pageSize),
+      stats: { total: allCount, byStatus },
+    };
+  }
+
+  /** Lightweight id/name list for selects. */
+  options() {
+    return this.residentsRepository.options();
   }
 
   async findOne(id: string) {
-    const resident = await this.cache.getOrSet(CacheKeys.resident(id), CacheTtl.list, () =>
-      this.residentsRepository.findById(id),
-    );
+    const resident = await this.residentsRepository.findById(id);
     if (!resident) {
       throw new NotFoundException('Resident not found');
     }
-    return resident;
+    return this.withLiveAge(resident);
   }
 
-  async create(data: any) {
-    const created = await this.residentsRepository.create(data);
-    await this.invalidate();
-    return created;
+  create(data: CreateResidentDto) {
+    // `initials` is required by the schema but optional in the DTO: derive it instead of failing with a 500.
+    const input = toPersistence({
+      ...data,
+      initials: data.initials || initialsOf(data.name),
+    });
+    return this.residentsRepository.create(input as any);
   }
 
-  async update(id: string, data: any) {
-    const updated = await this.residentsRepository.update(id, data);
-    await this.invalidate(id);
-    return updated;
+  update(id: string, data: UpdateResidentDto) {
+    return this.residentsRepository.update(id, toPersistence(data));
   }
 
-  async remove(id: string) {
-    const removed = await this.residentsRepository.remove(id);
-    await this.invalidate(id);
-    return removed;
+  remove(id: string) {
+    return this.residentsRepository.remove(id);
   }
 }

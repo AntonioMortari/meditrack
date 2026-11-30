@@ -33,8 +33,11 @@ export function TablePagination({
   return (
     <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 px-5 py-4 border-t border-border">
       <p className="text-sm text-muted-foreground">
-        Mostrando <span className="font-semibold text-foreground">{from}–{to}</span> de{" "}
-        <span className="font-semibold text-foreground">{total}</span>{" "}
+        Mostrando{" "}
+        <span className="font-semibold text-foreground">
+          {from}–{to}
+        </span>{" "}
+        de <span className="font-semibold text-foreground">{total}</span>{" "}
         {total === 1 ? noun.singular : noun.plural}
       </p>
       {pageCount > 1 && (
@@ -46,11 +49,15 @@ export function TablePagination({
             onClick={() => onPageChange(page - 1)}
             className={`${btn} text-muted-foreground hover:bg-accent hover:text-foreground`}
           >
-            <span className="material-symbols-outlined" style={{ fontSize: 20 }}>chevron_left</span>
+            <span className="material-symbols-outlined" style={{ fontSize: 20 }}>
+              chevron_left
+            </span>
           </button>
           {pageWindow(page, pageCount).map((p, i) =>
             p === "gap" ? (
-              <span key={`gap-${i}`} className="px-1 text-muted-foreground">…</span>
+              <span key={`gap-${i}`} className="px-1 text-muted-foreground">
+                …
+              </span>
             ) : (
               <button
                 key={p}
@@ -74,7 +81,9 @@ export function TablePagination({
             onClick={() => onPageChange(page + 1)}
             className={`${btn} text-muted-foreground hover:bg-accent hover:text-foreground`}
           >
-            <span className="material-symbols-outlined" style={{ fontSize: 20 }}>chevron_right</span>
+            <span className="material-symbols-outlined" style={{ fontSize: 20 }}>
+              chevron_right
+            </span>
           </button>
         </nav>
       )}
