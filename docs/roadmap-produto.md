@@ -1,17 +1,18 @@
 # Roadmap de produto: melhorias que dependem de alinhamento de negócio
 
-Documento de discussão. Nada aqui está decidido nem implementado. Cada item precisa de validação com o cliente antes de virar tarefa.
+Documento de discussão. As decisões de produto abaixo seguem em aberto; cada item precisa de validação com o cliente antes de virar tarefa. O item 1 e parte do item 6 já foram entregues (ver "Status" em cada item).
 
 ## Ponto de partida (estado atual do código)
 
 - O MediTrack é um sistema de controle de medicação para **ILPI** (instituição de longa permanência para idosos), usado pela equipe via painel web.
-- Existem a API (NestJS + Postgres + Redis) e o painel (`meditrack-dash`). **Não existe app para cuidador nem para idoso.**
-- **Não há como registrar uma dose.** A API não tem endpoint para criar, confirmar ou pular um `DoseEvent`. Hoje só o `seed.ts` cria doses, então os relatórios de adesão refletem dados de exemplo.
-- `Prescription.times` (horários) nunca é convertido em `DoseEvent` agendado.
-- Não há agendador, fila, push, WhatsApp nem SMS. O sistema não age sozinho.
-- O modelo de dados não cobre: alergias, interações, estoque, responsável/família, quem administrou a dose, motivo de recusa, sinais vitais.
+- Existem a API (NestJS + Postgres) e o painel (`meditrack-dash`). **Não existe app para cuidador nem para idoso.**
+- **Registro de dose existe.** O agendador gera os `DoseEvent` a partir de `Prescription.times` a cada 5 minutos. A equipe confirma, pula (com motivo) e desfaz o registro pelo painel, e o sistema grava quem administrou e quando. Dose sem registro vira atrasada após 30 minutos e é fechada automaticamente como "sem registro" após 12 horas.
+- **Existe trilha de auditoria** append-only (quem fez o quê e quando, inclusive tentativas de login que falharam), consultável em `/auditoria` e exportável em CSV, restrita a administrador.
+- O modelo de dados já cobre alergias, contato de emergência, quem administrou e motivo de omissão. **Ainda não cobre:** interações medicamentosas, estoque, responsável/família e sinais vitais.
+- Não há fila, push, WhatsApp nem SMS. O agendador só gera e fecha doses; **nenhum alerta ativo é enviado**.
+- O Redis foi removido da stack (revogação de token no Postgres; bloqueio de login e limite de requisições em memória).
 
-Sem mudar nada, o produto equivale a uma planilha com login e gráficos. O valor está em registrar a administração com responsabilidade e agir sozinho quando algo foge do esperado.
+O produto deixou de ser uma planilha com login: já registra a administração com responsabilidade e rastreabilidade. O que falta é agir sozinho quando algo foge do esperado (alertas) e levar o registro para onde a ronda acontece (app do cuidador).
 
 ## Hipótese central a validar
 
@@ -33,12 +34,14 @@ Numa ILPI, quem administra o medicamento costuma ser o **cuidador ou técnico de
 ## Itens, em ordem sugerida
 
 ### 1. Registro de dose e geração automática (pré-requisito de tudo)
+- **Status: entregue** (painel web). Falta apenas ajustar a tolerância de atraso por instituição, hoje fixa em 30 minutos, e tratar doses "se necessário".
 - Gerar `DoseEvent` a partir de `Prescription.times` e do período ativo.
-- Endpoints para confirmar, pular (com motivo) e registrar atraso.
+- Endpoints para confirmar, pular (com motivo), desfazer e marcar atraso.
 - Gravar quem administrou e quando.
 - **Depende de:** perguntas 2 e 3 (quem registra e como).
 
 ### 2. App do cuidador (PWA ou mobile)
+- **Status: não iniciado.** A API de doses já atende o app; hoje a ronda só é registrada pelo painel web.
 - Ronda do turno agrupada por horário e residente.
 - Confirmação em um toque, com motivo obrigatório em recusa ou omissão.
 - **Depende de:** perguntas 3, 5 e 6.
@@ -61,6 +64,7 @@ Numa ILPI, quem administra o medicamento costuma ser o **cuidador ou técnico de
 - **Depende de:** como o cliente compra e controla estoque hoje.
 
 ### 6. Exportação para auditoria
+- **Status: parcial.** A trilha de auditoria já exporta CSV (até 10.000 linhas, com a própria exportação auditada). O livro de registro por residente em PDF ainda não existe.
 - Livro de registro de medicação por período e residente, em PDF (já existe `meditrack-dash/src/lib/pdf.ts`).
 - **Depende de:** pergunta 7.
 
