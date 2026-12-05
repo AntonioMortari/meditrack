@@ -169,7 +169,7 @@ Dump de referência do banco em `db-dump/meditrack_postgres.sql` (ver `db-dump/R
 
 - **Sem cache:** a API não usa Redis nem cache de consultas; tudo é lido do PostgreSQL.
 - **Rate limit global** (`@nestjs/throttler`, armazenamento em memória): padrão 100 req/60s por IP+rota
-  (`THROTTLE_LIMIT`, `THROTTLE_TTL_SECONDS`). Atrás de proxy defina `TRUST_PROXY` (nº de hops; Render = 1)
+  (`THROTTLE_LIMIT`, `THROTTLE_TTL_SECONDS`). Atrás de proxy defina `TRUST_PROXY` (nº de hops; Coolify/Traefik = 1)
   para que o IP seja o do cliente. Não defina se a API for acessada direto (X-Forwarded-For seria forjável).
 - **Bloqueio de login** (5 falhas/15 min por IP+e-mail) e `lastAccess` (gravado no máximo 1x/min por
   usuário) também vivem na memória do processo. Se a API for escalada para várias instâncias, esses

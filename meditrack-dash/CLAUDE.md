@@ -13,7 +13,7 @@ medicamentoso.
 - **react-hook-form** + **zod/@hookform/resolvers** — formulários e validação
 - **recharts** — gráficos de adesão
 - **jsPDF** + **jspdf-autotable** — exportação de relatórios/tabelas em PDF
-- **Cloudflare Workers** (`wrangler.jsonc`, `src/server.ts`) — hosting/proxy de produção
+- **Servidor de produção** (`src/server.ts`, fetch handler com proxy `/api`): roda em Node via Docker/Coolify (`server-node.mjs`, build com `DEPLOY_TARGET=node`) ou em **Cloudflare Workers** (`wrangler.jsonc`)
 - Gerenciador de pacotes: `bun.lock` presente (Bun), mas também há `package-lock.json` (npm) —
   confira qual está em uso antes de instalar dependências.
 
@@ -99,8 +99,9 @@ Roteamento baseado em arquivos (TanStack Router), árvore gerada em `src/routeTr
 
 ## Deploy
 
-`npm run build` + deploy via Cloudflare (`wrangler`). Definir a variável de ambiente do Worker
-`API_URL` com a URL pública da API em produção.
+- **Coolify/Docker (principal):** o `Dockerfile` faz `DEPLOY_TARGET=node npm run build` e sobe `server-node.mjs`
+  (arquivos estáticos + o mesmo handler do Worker) na porta 8080. Variável de runtime `API_URL` = URL da API.
+- **Cloudflare:** `npm run build` + `wrangler deploy`, com `API_URL` em `wrangler.jsonc`.
 
 ## Convenções ao mexer no código
 
@@ -133,7 +134,7 @@ desatualizado.
 - `resident-mapper.ts` / `professional-mapper.ts` — formulário ⇄ API. Campos opcionais em branco vão como `null`.
 - Listas (`/residentes`, `/medicamentos`, `/equipe`) paginam e buscam **no servidor** (`?page=&pageSize=&q=`);
   os cartões de totais vêm de `stats` na resposta. Selects usam `/residents/options` e `/prescriptions/drugs`.
-- Deploy: apenas Cloudflare Workers. O `Dockerfile` é só demo local (`vite dev`).
+- Deploy: Docker (Coolify) ou Cloudflare Workers. O `Dockerfile` é de produção e também alimenta o `docker compose` local.
 
 ## Agenda e doses
 

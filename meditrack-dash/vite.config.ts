@@ -1,8 +1,13 @@
 import { defineConfig } from "@lovable.dev/vite-tanstack-config";
 
-// Production target: Cloudflare Workers. The custom "server" entry (src/server.ts) is a
-// Workers fetch handler that proxies /api/* to the API (API_URL var in wrangler.jsonc).
+// The custom "server" entry (src/server.ts) is a fetch handler that proxies /api/* to the API
+// (API_URL). Two build targets:
+//  - default: Cloudflare Workers (API_URL var in wrangler.jsonc);
+//  - DEPLOY_TARGET=node: plain Node server for Docker/Coolify (see Dockerfile and server-node.mjs).
+const nodeTarget = process.env.DEPLOY_TARGET === "node";
+
 export default defineConfig({
+  cloudflare: nodeTarget ? false : undefined,
   tanstackStart: {
     server: { entry: "server" },
   },
