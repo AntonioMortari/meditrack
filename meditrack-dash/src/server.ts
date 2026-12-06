@@ -44,7 +44,19 @@ async function proxyApiRequest(request: Request, apiBase: string): Promise<Respo
     redirect: "manual",
   };
   if (!isBodyless) init.duplex = "half";
-  return fetch(target, init);
+  const upstream = await fetch(target, init);
+  // fetch() already decoded the body (gzip/br), so the encoding and length headers would no
+  // longer describe it: the browser would try to decode plain JSON again and fail.
+  // Dropping them lets the hosting layer (Traefik, Cloudflare) compress the response itself.
+  const responseHeaders = new Headers(upstream.headers);
+  responseHeaders.delete("content-encoding");
+  responseHeaders.delete("content-length");
+  responseHeaders.delete("transfer-encoding");
+  return new Response(upstream.body, {
+    status: upstream.status,
+    statusText: upstream.statusText,
+    headers: responseHeaders,
+  });
 }
 
 function isCatastrophicSsrErrorBody(body: string, responseStatus: number): boolean {
