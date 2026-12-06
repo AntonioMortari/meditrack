@@ -148,6 +148,16 @@
       "opsz" 24;
     vertical-align: middle;
     user-select: none;
+    /* Icons are font ligatures: until the font arrives the browser would print the icon name
+       ("person", "lock"...). Clamp the box to one square and clip, so a late font never shows
+       text or shifts the layout. The font itself loads with display=block (invisible, not swapped). */
+    display: inline-block;
+    box-sizing: content-box;
+    width: 1em;
+    height: 1em;
+    line-height: 1;
+    overflow: hidden;
+    white-space: nowrap;
   }
   button:not(:disabled),
   [role="button"]:not([aria-disabled="true"]),
