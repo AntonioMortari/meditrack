@@ -24,6 +24,7 @@ const ACTIONS: Record<string, ActionMeta> = {
   "auth.login": { label: "Entrada no sistema", icon: "login", tone: "muted" },
   "auth.logout": { label: "Saída do sistema", icon: "logout", tone: "muted" },
   "auth.password_change": { label: "Senha alterada", icon: "key", tone: "info" },
+  "institution.update": { label: "Instituição alterada", icon: "apartment", tone: "info" },
 };
 
 export const ENTITY_LABELS: Record<string, string> = {
@@ -34,6 +35,7 @@ export const ENTITY_LABELS: Record<string, string> = {
   Admin: "Administradores",
   Auth: "Acesso",
   Audit: "Auditoria",
+  Institution: "Instituição",
 };
 
 const FIELD_LABELS: Record<string, string> = {

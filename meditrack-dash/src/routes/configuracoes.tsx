@@ -3,6 +3,7 @@ import { useState } from "react";
 import { AdminShell } from "@/components/AdminShell";
 import { requireAuth } from "@/lib/auth";
 import { ChangePasswordForm } from "@/components/ChangePasswordForm";
+import { InstitutionSettings } from "@/components/InstitutionSettings";
 import { useMe } from "@/lib/queries";
 
 export const Route = createFileRoute("/configuracoes")({
@@ -78,9 +79,7 @@ function ConfiguracoesPage() {
 
         <div className="space-y-6">
           {active === "conta" && <ContaSection />}
-          {active === "instituicao" && (
-            <Placeholder icon="apartment" title="Dados da instituição" />
-          )}
+          {active === "instituicao" && <InstitutionSettings />}
         </div>
       </div>
     </AdminShell>
@@ -156,19 +155,5 @@ function ContaSection() {
         </div>
       </section>
     </>
-  );
-}
-
-function Placeholder({ icon, title }: { icon: string; title: string }) {
-  return (
-    <section className="rounded-2xl border border-border bg-card p-10 text-center">
-      <div className="mx-auto h-14 w-14 rounded-2xl bg-muted text-muted-foreground flex items-center justify-center mb-4">
-        <span className="material-symbols-outlined" style={{ fontSize: 28 }}>
-          {icon}
-        </span>
-      </div>
-      <h2 className="text-base font-bold text-foreground">{title}</h2>
-      <p className="text-sm text-muted-foreground mt-1">Em breve: configurações desta seção.</p>
-    </section>
   );
 }

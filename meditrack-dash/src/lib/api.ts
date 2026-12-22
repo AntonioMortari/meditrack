@@ -6,6 +6,7 @@ import type {
   Admin,
   AdminInput,
   CurrentUser,
+  Institution,
   DashboardSummary,
   Dose,
   DosesParams,
@@ -59,6 +60,9 @@ export const changePassword = (currentPassword: string, newPassword: string) =>
   });
 
 export const getMe = () => request<CurrentUser>("/users/me");
+export const getInstitution = () => request<Institution | null>("/institution");
+export const saveInstitution = (data: Institution) =>
+  request<Institution>("/institution", { method: "PUT", body: data });
 
 // ---- Admins ----
 export const getAdmins = () => request<Admin[]>("/admin");
