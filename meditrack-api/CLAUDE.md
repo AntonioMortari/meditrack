@@ -141,6 +141,7 @@ padrão Controller → Service → Repository (quando há acesso a dados mais el
   confirmadas, puladas, atrasadas, taxa), média de atraso em minutos. Toda a lógica de cálculo
   vive em `reports.service.ts` (sem tabelas agregadas — calcula on-the-fly a partir de
   `DoseEvent`). Sem cache; `period` desconhecido vira 7 dias.
+- Os períodos e agrupamentos diários usam o calendário de `APP_TIMEZONE`, limitados ao fim do dia atual da instituição.
 
 ## Banco de dados (`prisma/schema.prisma`)
 
