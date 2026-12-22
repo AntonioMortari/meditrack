@@ -81,6 +81,7 @@ padrão Controller → Service → Repository (quando há acesso a dados mais el
 ### Prescrições (`modules/prescription`)
 - CRUD completo em `/prescriptions` (todas as operações exigem autenticação; sem restrição extra
   de `@Roles` no controller atual).
+- Horários enviados devem seguir `HH:mm` válido (00:00–23:59); horários malformados são rejeitados na criação e atualização.
 - Modelo `Prescription`: medicamento (`drug`), ícone (`drugIcon`: pill/medication/vaccines),
   dose, frequência, horários (`times[]`), status (`Ativa`/`Pausada`/`Encerrada`), notas, período
   de vigência (`startDate`/`endDate`), vinculada a um `Resident`. Gera `DoseEvent`s.
