@@ -15,6 +15,11 @@ export function dateString(date: Date = new Date()): string {
 
 export const todayString = () => dateString(new Date());
 
+/** Store a date-only form value at midday UTC so it remains on that day in the institution's zone. */
+export function calendarDateToIso(date: string): string {
+  return new Date(`${date}T12:00:00.000Z`).toISOString();
+}
+
 export function addDays(dateStr: string, days: number): string {
   const [y, m, d] = dateStr.split("-").map(Number);
   return new Date(Date.UTC(y, m - 1, d + days)).toISOString().slice(0, 10);
