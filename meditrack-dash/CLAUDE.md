@@ -81,6 +81,7 @@ Roteamento baseado em arquivos (TanStack Router), árvore gerada em `src/routeTr
 ## Componentes principais (`src/components/`)
 
 - `AdminShell.tsx` — shell/layout comum das páginas internas (sidebar, header, navegação).
+- `QuickNavigation.tsx` — busca de áreas acessíveis no cabeçalho, também aberta por Ctrl/⌘+K; respeita permissões e troca obrigatória de senha.
 - `ResidentForm.tsx`, `ProfessionalForm.tsx`, `AdminForm.tsx` — formulários reutilizados entre
   as telas de criação e edição de cada entidade.
 - `Logo.tsx` — logotipo do MediTrack.
