@@ -118,11 +118,17 @@ export const reopenDose = (id: string) => request<Dose>(`/doses/${id}/reopen`, {
 export const getAudit = (params: AuditParams = {}) =>
   request<Paginated<AuditEntry>>("/audit", { query: params });
 
-export const exportAudit = (params: AuditParams = {}) =>
-  request<string>("/audit/export", {
+export const exportAudit = async (params: AuditParams = {}) => {
+  let truncated = false;
+  const csv = await request<string>("/audit/export", {
     query: { ...params, page: undefined, pageSize: undefined },
     responseType: "text",
+    onResponse: (response) => {
+      truncated = response.headers.get("X-Export-Truncated") === "true";
+    },
   });
+  return { csv, truncated };
+};
 
 // ---- Reports ----
 export const getReportsSummary = (params: {

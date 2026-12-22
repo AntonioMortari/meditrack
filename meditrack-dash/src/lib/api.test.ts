@@ -1,5 +1,24 @@
-import { describe, expect, it, vi } from "vitest";
-import { fetchAllPages } from "./api";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { exportAudit, fetchAllPages } from "./api";
+
+afterEach(() => vi.unstubAllGlobals());
+
+describe("exportAudit", () => {
+  it.each([true, false])("preserves the server truncation flag: %s", async (truncated) => {
+    vi.stubGlobal(
+      "fetch",
+      vi
+        .fn()
+        .mockResolvedValue(
+          new Response("id;ação", {
+            status: 200,
+            headers: { "X-Export-Truncated": String(truncated) },
+          }),
+        ),
+    );
+    await expect(exportAudit()).resolves.toEqual({ csv: "id;ação", truncated });
+  });
+});
 
 describe("fetchAllPages", () => {
   it("walks every page and concatenates the items", async () => {
