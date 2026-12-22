@@ -255,7 +255,12 @@ function ResidentProfilePage() {
               !history.isError &&
               !history.data?.truncated && (
                 <span>
-                  Adesão <strong className="tabular-nums">{adherenceOf(doses)}%</strong>
+                  Adesão{" "}
+                  <strong className="tabular-nums">
+                    {doses.some((dose) => dose.status !== "pending")
+                      ? `${adherenceOf(doses)}%`
+                      : "Sem dados"}
+                  </strong>
                 </span>
               )}
             {!history.isError && !history.isPlaceholderData && overdue > 0 && (
@@ -292,7 +297,9 @@ function ResidentProfilePage() {
                   {day === today ? "Hoje" : formatDayShort(day)}
                   {!history.data?.truncated && (
                     <span className="ml-2 text-xs font-medium text-muted-foreground">
-                      {adherenceOf(byDay.get(day) ?? [])}% de adesão
+                      {(byDay.get(day) ?? []).some((dose) => dose.status !== "pending")
+                        ? `${adherenceOf(byDay.get(day) ?? [])}% de adesão`
+                        : "Sem doses concluídas"}
                     </span>
                   )}
                 </h3>
