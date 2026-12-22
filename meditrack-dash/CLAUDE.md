@@ -141,6 +141,7 @@ desatualizado.
 - `/plantao` (Agenda do dia): doses do dia agrupadas por horário, com navegação de data, filtro por residente
   e abas (todas/atrasadas/pendentes/concluídas/não administradas, filtradas no cliente). Atualiza a cada 30 s.
   Filtros ficam na URL (`?date=&filter=&residentId=`), então o painel e o perfil do residente linkam direto.
+- A agenda exporta em PDF as doses visíveis e seus filtros; a exportação é bloqueada enquanto atualiza ou quando a resposta foi truncada.
 - `DoseRow` mostra a alergia do residente junto ao medicamento; `SkipDoseDialog` exige motivo.
   "Desfazer" aparece só para `can("dose:reopen")` (admins).
 - `/residentes/$id` (perfil): alergias em destaque, dados, prescrições ativas e histórico de 7 dias.
