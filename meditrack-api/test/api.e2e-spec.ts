@@ -16,6 +16,7 @@ describe('API (e2e, PostgreSQL)', () => {
   const suffix = `${Date.now()}`;
   const adminEmail = `e2e-admin-${suffix}@test.local`;
   const userEmail = `e2e-user-${suffix}@test.local`;
+  const temporaryEmail = `e2e-temporary-${suffix}@test.local`;
   const password = 'e2e-password-1';
   const residentIds: string[] = [];
 
@@ -57,26 +58,56 @@ describe('API (e2e, PostgreSQL)', () => {
         profile: { create: { name: 'E2E User', initials: 'EU' } },
       },
     });
+    await prisma.user.create({
+      data: {
+        email: temporaryEmail,
+        password: hash,
+        role: 'ADMIN',
+        mustChangePassword: true,
+      },
+    });
   });
 
   afterAll(async () => {
     await prisma.auditLog.deleteMany({
       where: {
         OR: [
-          { actorEmail: { in: [adminEmail, userEmail] } },
+          { actorEmail: { in: [adminEmail, userEmail, temporaryEmail] } },
           { actorEmail: { contains: `e2e-ghost-${suffix}` } },
         ],
       },
     });
     await prisma.resident.deleteMany({ where: { id: { in: residentIds } } });
     await prisma.user.deleteMany({
-      where: { email: { in: [adminEmail, userEmail] } },
+      where: { email: { in: [adminEmail, userEmail, temporaryEmail] } },
     });
     await app.close();
   });
 
   it('rejects unauthenticated requests', async () => {
     await request(app.getHttpServer()).get('/residents').expect(401);
+  });
+
+  it('requires changing a temporary password before accessing protected data', async () => {
+    const token = await login(temporaryEmail);
+    const auth = `Bearer ${token}`;
+    await request(app.getHttpServer())
+      .get('/users/me')
+      .set('Authorization', auth)
+      .expect(200);
+    await request(app.getHttpServer())
+      .get('/residents')
+      .set('Authorization', auth)
+      .expect(403);
+    await request(app.getHttpServer())
+      .patch('/users/me/password')
+      .set('Authorization', auth)
+      .send({ currentPassword: password, newPassword: 'new-e2e-password-2' })
+      .expect(200);
+    await request(app.getHttpServer())
+      .get('/residents')
+      .set('Authorization', auth)
+      .expect(200);
   });
 
   it('logout revokes the token in PostgreSQL and the token stops working', async () => {
