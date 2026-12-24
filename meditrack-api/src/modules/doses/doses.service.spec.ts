@@ -36,6 +36,9 @@ function setup(
       update: jest.fn().mockResolvedValue({}),
     },
   } as any;
+  prisma.$transaction = jest.fn((fn: (tx: any) => Promise<unknown>) =>
+    fn(prisma),
+  );
   const residentStatus = {
     refresh: jest.fn().mockResolvedValue(undefined),
   } as any;
@@ -63,7 +66,7 @@ describe('DosesService.confirm', () => {
         note: 'ok',
       }),
     });
-    expect(residentStatus.refresh).toHaveBeenCalledWith('r1', at(5));
+    expect(residentStatus.refresh).toHaveBeenCalledWith('r1', at(5), prisma);
   });
 
   it('marks the dose late when confirmed past the tolerance', async () => {

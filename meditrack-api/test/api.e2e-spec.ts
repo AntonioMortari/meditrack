@@ -11,6 +11,7 @@ import { AppModule } from '../src/app.module';
 import { PrismaService } from '../src/infra/database/prisma.service';
 import { DoseSchedulerService } from '../src/modules/doses/dose-scheduler.service';
 import { DosesService } from '../src/modules/doses/doses.service';
+import { ResidentStatusService } from '../src/modules/doses/resident-status.service';
 import { zonedDateString } from '../src/shared/time';
 import { AllExceptionsFilter } from '../src/shared/filters/all-exceptions.filter';
 
@@ -744,6 +745,8 @@ describe('API (e2e, PostgreSQL)', () => {
         updateMany: (args: any) => prisma.doseEvent.updateMany(args),
       },
     };
+    (wrapped as any).$transaction = (fn: (tx: any) => Promise<unknown>) =>
+      fn(wrapped);
     const service = new DosesService(wrapped as any, {} as any, audit as any);
     const reopening = service.reopen(dose.id);
     try {
@@ -815,6 +818,8 @@ describe('API (e2e, PostgreSQL)', () => {
           updateMany: (args: any) => prisma.doseEvent.updateMany(args),
         },
       };
+      (wrapped as any).$transaction = (fn: (tx: any) => Promise<unknown>) =>
+        fn(wrapped);
       const service = new DosesService(wrapped as any, {} as any, {} as any);
       const operation =
         action === 'confirm'
@@ -937,4 +942,59 @@ describe('API (e2e, PostgreSQL)', () => {
       .send({ revision: latest.revision })
       .expect(200);
   });
+
+  it.each(['confirm', 'skip', 'reopen'] as const)(
+    'rolls back %s when resident status refresh fails',
+    async (action) => {
+      const token = await login(adminEmail);
+      const resident = await prisma.resident.create({
+        data: { name: 'Rollback dose', initials: 'RD', room: 'R', age: 75 },
+      });
+      residentIds.push(resident.id);
+      const prescription = await prisma.prescription.create({
+        data: {
+          residentId: resident.id,
+          drug: 'Rollback',
+          dose: '1mg',
+          frequency: '1x ao dia',
+          times: [],
+        },
+      });
+      const initialStatus = action === 'reopen' ? 'confirmed' : 'pending';
+      const dose = await prisma.doseEvent.create({
+        data: {
+          residentId: resident.id,
+          prescriptionId: prescription.id,
+          scheduledFor: new Date(Date.now() - 60_000),
+          status: initialStatus,
+        },
+      });
+      const failure = jest
+        .spyOn(app.get(ResidentStatusService), 'refresh')
+        .mockRejectedValueOnce(new Error('simulated refresh failure'));
+      try {
+        await request(app.getHttpServer())
+          .patch(`/doses/${dose.id}/${action}`)
+          .set('Authorization', `Bearer ${token}`)
+          .send(
+            action === 'skip'
+              ? { reason: 'Recusou', revision: dose.revision }
+              : { revision: dose.revision },
+          )
+          .expect(500);
+      } finally {
+        failure.mockRestore();
+      }
+      const latest = await prisma.doseEvent.findUniqueOrThrow({
+        where: { id: dose.id },
+      });
+      expect(latest.status).toBe(initialStatus);
+      expect(latest.revision).toBe(dose.revision);
+      expect(
+        await prisma.auditLog.count({
+          where: { entityId: dose.id, action: `dose.${action}` },
+        }),
+      ).toBe(0);
+    },
+  );
 });

@@ -113,6 +113,8 @@ padrão Controller → Service → Repository (quando há acesso a dados mais el
   ela mudar durante a solicitação, a operação retorna 409 e não sobrescreve o estado novo.
 - A resposta de doses inclui `revision`; clientes podem enviá-la nas três operações para rejeitar
   também ações iniciadas a partir de uma tela desatualizada. O campo é opcional para clientes antigos.
+- A alteração da dose e a atualização do status do residente ocorrem na mesma transação; falhas
+  nessa atualização revertem a operação. A auditoria da reabertura é gravada após o commit.
 - `ResidentStatusService`: `Resident.status` vira `Atrasado` quando há dose atrasada hoje e volta a `Em dia`
   quando nada está atrasado; `Pausado` é manual e nunca é alterado.
 - **Fechamento automático:** a cada tick, doses `pending` com mais de `AUTO_CLOSE_AFTER_HOURS` (padrão 12 h)

@@ -137,15 +137,23 @@ export class DosesService {
     return { ...range, items, summary, truncated: rows.length === MAX_ROWS };
   }
 
-  private async getOrFail(id: string) {
-    const dose = await this.prisma.doseEvent.findUnique({ where: { id } });
+  private async getOrFail(
+    id: string,
+    tx: Prisma.TransactionClient = this.prisma,
+  ) {
+    const dose = await tx.doseEvent.findUnique({ where: { id } });
     if (!dose) throw new NotFoundException('Dose não encontrada.');
     return dose;
   }
 
-  private async finish(id: string, residentId: string, now: Date) {
-    await this.residentStatus.refresh(residentId, now);
-    const dose = await this.prisma.doseEvent.findUniqueOrThrow({
+  private async finish(
+    id: string,
+    residentId: string,
+    now: Date,
+    tx: Prisma.TransactionClient = this.prisma,
+  ) {
+    await this.residentStatus.refresh(residentId, now, tx);
+    const dose = await tx.doseEvent.findUniqueOrThrow({
       where: { id },
       include: doseInclude,
     });
@@ -158,57 +166,61 @@ export class DosesService {
     dto: ConfirmDoseDto,
     now = new Date(),
   ) {
-    const dose = await this.getOrFail(id);
-    if (dto.revision != null && dto.revision !== dose.revision)
-      throw new ConflictException(
-        'Esta dose foi alterada. Atualize a agenda e tente novamente.',
-      );
-    if (dose.status !== 'pending')
-      throw new ConflictException('Esta dose já foi registrada.');
-    if (isTooEarly(dose.scheduledFor, now)) {
-      throw new BadRequestException(
-        `Esta dose só pode ser confirmada a partir de ${DOSE_EARLY_LIMIT_MIN} minutos antes do horário.`,
-      );
-    }
+    return this.prisma.$transaction(async (tx) => {
+      const dose = await this.getOrFail(id, tx);
+      if (dto.revision != null && dto.revision !== dose.revision)
+        throw new ConflictException(
+          'Esta dose foi alterada. Atualize a agenda e tente novamente.',
+        );
+      if (dose.status !== 'pending')
+        throw new ConflictException('Esta dose já foi registrada.');
+      if (isTooEarly(dose.scheduledFor, now)) {
+        throw new BadRequestException(
+          `Esta dose só pode ser confirmada a partir de ${DOSE_EARLY_LIMIT_MIN} minutos antes do horário.`,
+        );
+      }
 
-    // Conditional update: two caregivers tapping at once cannot both register the same dose.
-    const { count } = await this.prisma.doseEvent.updateMany({
-      where: { id, status: 'pending', revision: dose.revision },
-      data: {
-        status: confirmationStatus(dose.scheduledFor, now),
-        administeredAt: now,
-        administeredById: userId,
-        note: dto.note?.trim() || null,
-        skipReason: null,
-      },
+      // Conditional update: two caregivers tapping at once cannot both register the same dose.
+      const { count } = await tx.doseEvent.updateMany({
+        where: { id, status: 'pending', revision: dose.revision },
+        data: {
+          status: confirmationStatus(dose.scheduledFor, now),
+          administeredAt: now,
+          administeredById: userId,
+          note: dto.note?.trim() || null,
+          skipReason: null,
+        },
+      });
+      if (count !== 1)
+        throw new ConflictException('Esta dose já foi registrada.');
+      return this.finish(id, dose.residentId, now, tx);
     });
-    if (count !== 1)
-      throw new ConflictException('Esta dose já foi registrada.');
-    return this.finish(id, dose.residentId, now);
   }
 
   async skip(id: string, userId: string, dto: SkipDoseDto, now = new Date()) {
-    const dose = await this.getOrFail(id);
-    if (dto.revision != null && dto.revision !== dose.revision)
-      throw new ConflictException(
-        'Esta dose foi alterada. Atualize a agenda e tente novamente.',
-      );
-    if (dose.status !== 'pending')
-      throw new ConflictException('Esta dose já foi registrada.');
+    return this.prisma.$transaction(async (tx) => {
+      const dose = await this.getOrFail(id, tx);
+      if (dto.revision != null && dto.revision !== dose.revision)
+        throw new ConflictException(
+          'Esta dose foi alterada. Atualize a agenda e tente novamente.',
+        );
+      if (dose.status !== 'pending')
+        throw new ConflictException('Esta dose já foi registrada.');
 
-    const { count } = await this.prisma.doseEvent.updateMany({
-      where: { id, status: 'pending', revision: dose.revision },
-      data: {
-        status: 'skipped',
-        administeredAt: null,
-        administeredById: userId,
-        skipReason: dto.reason.trim(),
-        note: dto.note?.trim() || null,
-      },
+      const { count } = await tx.doseEvent.updateMany({
+        where: { id, status: 'pending', revision: dose.revision },
+        data: {
+          status: 'skipped',
+          administeredAt: null,
+          administeredById: userId,
+          skipReason: dto.reason.trim(),
+          note: dto.note?.trim() || null,
+        },
+      });
+      if (count !== 1)
+        throw new ConflictException('Esta dose já foi registrada.');
+      return this.finish(id, dose.residentId, now, tx);
     });
-    if (count !== 1)
-      throw new ConflictException('Esta dose já foi registrada.');
-    return this.finish(id, dose.residentId, now);
   }
 
   /** Undo a registration (mistakes happen). Clears who/when/why, so it is restricted to admins. */
@@ -219,43 +231,55 @@ export class DosesService {
     now = new Date(),
     expectedRevision?: number,
   ) {
-    const dose = await this.prisma.doseEvent.findUnique({
-      where: { id },
-      include: {
-        resident: { select: { id: true, name: true } },
-        prescription: { select: { drug: true } },
-        administeredBy: {
-          select: { email: true, profile: { select: { name: true } } },
+    const { result, previous } = await this.prisma.$transaction(async (tx) => {
+      const dose = await tx.doseEvent.findUnique({
+        where: { id },
+        include: {
+          resident: { select: { id: true, name: true } },
+          prescription: { select: { drug: true } },
+          administeredBy: {
+            select: { email: true, profile: { select: { name: true } } },
+          },
         },
-      },
+      });
+      if (!dose) throw new NotFoundException('Dose não encontrada.');
+      if (expectedRevision != null && expectedRevision !== dose.revision)
+        throw new ConflictException(
+          'Esta dose foi alterada. Atualize a agenda e tente novamente.',
+        );
+      if (dose.status === 'pending')
+        return {
+          result: await this.finish(id, dose.residentId, now, tx),
+          previous: null,
+        };
+      // Reopen only the revision we read, even if the values later cycle back.
+      const { count } = await tx.doseEvent.updateMany({
+        where: {
+          id,
+          status: dose.status,
+          revision: dose.revision,
+        },
+        data: {
+          status: 'pending',
+          administeredAt: null,
+          administeredById: null,
+          skipReason: null,
+          note: null,
+          reopenedAt: now,
+        },
+      });
+      if (count !== 1) {
+        throw new ConflictException(
+          'Esta dose foi alterada. Atualize a agenda e tente novamente.',
+        );
+      }
+
+      return {
+        result: await this.finish(id, dose.residentId, now, tx),
+        previous: dose,
+      };
     });
-    if (!dose) throw new NotFoundException('Dose não encontrada.');
-    if (expectedRevision != null && expectedRevision !== dose.revision)
-      throw new ConflictException(
-        'Esta dose foi alterada. Atualize a agenda e tente novamente.',
-      );
-    if (dose.status === 'pending') return this.finish(id, dose.residentId, now);
-    // Reopen only the revision we read, even if the values later cycle back.
-    const { count } = await this.prisma.doseEvent.updateMany({
-      where: {
-        id,
-        status: dose.status,
-        revision: dose.revision,
-      },
-      data: {
-        status: 'pending',
-        administeredAt: null,
-        administeredById: null,
-        skipReason: null,
-        note: null,
-        reopenedAt: now,
-      },
-    });
-    if (count !== 1) {
-      throw new ConflictException(
-        'Esta dose foi alterada. Atualize a agenda e tente novamente.',
-      );
-    }
+    if (!previous) return result;
 
     // Reopening erases who registered the dose, so the trail keeps what was there before.
     await this.audit.record({
@@ -268,20 +292,21 @@ export class DosesService {
       action: 'dose.reopen',
       entity: 'Dose',
       entityId: id,
-      entityLabel: `${dose.resident.name} · ${dose.prescription.drug}`,
-      residentId: dose.residentId,
+      entityLabel: `${previous.resident.name} · ${previous.prescription.drug}`,
+      residentId: previous.residentId,
       ip,
       details: {
-        previousStatus: dose.status,
-        scheduledFor: dose.scheduledFor.toISOString(),
-        previousAdministeredBy: dose.administeredBy
-          ? (dose.administeredBy.profile?.name ?? dose.administeredBy.email)
+        previousStatus: previous.status,
+        scheduledFor: previous.scheduledFor.toISOString(),
+        previousAdministeredBy: previous.administeredBy
+          ? (previous.administeredBy.profile?.name ??
+            previous.administeredBy.email)
           : null,
-        previousAdministeredAt: dose.administeredAt?.toISOString() ?? null,
-        previousSkipReason: dose.skipReason,
-        hadNote: Boolean(dose.note),
+        previousAdministeredAt: previous.administeredAt?.toISOString() ?? null,
+        previousSkipReason: previous.skipReason,
+        hadNote: Boolean(previous.note),
       },
     });
-    return this.finish(id, dose.residentId, now);
+    return result;
   }
 }
