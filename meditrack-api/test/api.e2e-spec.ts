@@ -16,7 +16,7 @@ describe('API (e2e, PostgreSQL)', () => {
   const suffix = `${Date.now()}`;
   const adminEmail = `e2e-admin-${suffix}@test.local`;
   const userEmail = `e2e-user-${suffix}@test.local`;
-  const superEmail = `e2e-super-${suffix}@test.local`;
+  const superEmail = `e2e-admin-list-super-${suffix}@test.local`;
   const password = 'e2e-password-1';
   const residentIds: string[] = [];
 
