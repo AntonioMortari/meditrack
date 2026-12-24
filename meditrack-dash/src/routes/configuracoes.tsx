@@ -88,7 +88,7 @@ function ConfiguracoesPage() {
   );
 }
 
-function ContaSection() {
+export function ContaSection() {
   const { user, isPending } = useMe();
   const updateProfile = useUpdateProfile();
   const [name, setName] = useState<string | null>(null);
