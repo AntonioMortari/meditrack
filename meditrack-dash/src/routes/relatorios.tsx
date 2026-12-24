@@ -71,7 +71,7 @@ function rateBarClass(rate: number) {
 
 const DEFAULT_PERIOD = "7";
 
-function RelatoriosPage() {
+export function RelatoriosPage() {
   const [period, setPeriod] = useState(DEFAULT_PERIOD);
   const [residentId, setResidentId] = useState("all");
   const [drug, setDrug] = useState("all");
@@ -145,7 +145,8 @@ function RelatoriosPage() {
   };
 
   const kpis = data?.kpis;
-  const daily = data?.dailyAdhesion ?? [];
+  const hasFinalized = (kpis?.programmed ?? 0) > 0;
+  const daily = hasFinalized ? (data?.dailyAdhesion ?? []) : [];
   const residents = data?.residents ?? [];
   const maxDaily = Math.max(1, ...daily.map((d) => d.value));
   const periodLabel = period === "30" ? "30 dias" : period === "month" ? "este mês" : "7 dias";
@@ -253,10 +254,22 @@ function RelatoriosPage() {
               label="Adesão no horário"
               icon="percent"
               tone="success"
-              value={`${kpis?.adherenceRate ?? 0}%`}
-              hint={`${(kpis?.adherenceDelta ?? 0) >= 0 ? "+" : ""}${kpis?.adherenceDelta ?? 0}% vs. período anterior`}
-              hintIcon={(kpis?.adherenceDelta ?? 0) >= 0 ? "arrow_upward" : "arrow_downward"}
-              hintTone={(kpis?.adherenceDelta ?? 0) >= 0 ? "success" : "danger"}
+              value={hasFinalized ? `${kpis?.adherenceRate ?? 0}%` : "—"}
+              hint={
+                hasFinalized
+                  ? `${(kpis?.adherenceDelta ?? 0) >= 0 ? "+" : ""}${kpis?.adherenceDelta ?? 0}% vs. período anterior`
+                  : "Sem doses finalizadas no período"
+              }
+              hintIcon={
+                hasFinalized
+                  ? (kpis?.adherenceDelta ?? 0) >= 0
+                    ? "arrow_upward"
+                    : "arrow_downward"
+                  : undefined
+              }
+              hintTone={
+                hasFinalized ? ((kpis?.adherenceDelta ?? 0) >= 0 ? "success" : "danger") : "muted"
+              }
             />
             <KpiCard
               label="Doses no prazo"
