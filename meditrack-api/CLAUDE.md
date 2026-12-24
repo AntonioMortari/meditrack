@@ -86,7 +86,8 @@ padrão Controller → Service → Repository (quando há acesso a dados mais el
   de vigência (`startDate`/`endDate`), vinculada a um `Resident`. Gera `DoseEvent`s.
 - A gravação da prescrição e a sincronização das doses são transacionais: se alguma etapa falhar,
   ambas são revertidas. O agendador obtém bloqueio compartilhado na prescrição antes de gerar doses,
-  para não recriar horários antigos em concorrência com edição, pausa ou exclusão.
+  para não recriar horários antigos em concorrência com edição, pausa ou exclusão. Se uma transação
+  individual falhar no ciclo periódico, o erro é registrado e as demais prescrições continuam sendo processadas.
 
 ### Profissionais (`modules/professional`)
 - `GET /professionals`, `GET /professionals/:id` — leitura liberada.

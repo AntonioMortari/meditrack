@@ -95,10 +95,19 @@ export class DoseSchedulerService implements OnModuleInit, OnModuleDestroy {
       });
       let total = 0;
       for (const { id } of ids) {
-        total += await this.prisma.$transaction(async (client) => {
-          await client.$queryRaw`SELECT id FROM "Prescription" WHERE id = ${id} FOR SHARE`;
-          return this.generateForDate(dateStr, id, client);
-        });
+        try {
+          total += await this.prisma.$transaction(async (client) => {
+            await client.$queryRaw`SELECT id FROM "Prescription" WHERE id = ${id} FOR SHARE`;
+            return this.generateForDate(dateStr, id, client);
+          });
+        } catch (err) {
+          // A targeted call must report failure; during a full tick, continue with
+          // other prescriptions and retry the failed one on a later tick.
+          if (prescriptionId) throw err;
+          this.logger.warn(
+            `dose generation failed for prescription ${id}: ${(err as Error).message}`,
+          );
+        }
       }
       return total;
     }

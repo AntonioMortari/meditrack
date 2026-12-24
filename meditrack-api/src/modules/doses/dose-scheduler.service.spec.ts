@@ -64,6 +64,24 @@ describe('DoseSchedulerService', () => {
     expect(prisma.doseEvent.createMany).not.toHaveBeenCalled();
   });
 
+  it('continues generating other prescriptions if one transaction fails', async () => {
+    const { service, prisma } = setup([
+      prescription(),
+      prescription({ id: 'p2' }),
+    ]);
+    prisma.$transaction.mockRejectedValueOnce(new Error('lock timeout'));
+    expect(await service.generateForDate('2026-11-29')).toBeGreaterThan(0);
+    expect(prisma.$transaction).toHaveBeenCalledTimes(2);
+  });
+
+  it('propagates a targeted generation failure', async () => {
+    const { service, prisma } = setup([prescription()]);
+    prisma.$transaction.mockRejectedValueOnce(new Error('lock timeout'));
+    await expect(service.generateForDate('2026-11-29', 'p1')).rejects.toThrow(
+      'lock timeout',
+    );
+  });
+
   it('tick generates today and tomorrow, then refreshes resident status', async () => {
     const { service, prisma, residentStatus } = setup([
       prescription({ times: ['08:00'] }),
