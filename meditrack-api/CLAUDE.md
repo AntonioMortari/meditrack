@@ -70,6 +70,7 @@ padrão Controller → Service → Repository (quando há acesso a dados mais el
 
 ### Administradores (`modules/admin`) — somente `SUPER_ADMIN`
 - `GET /admin`, `GET /admin/:id`, `POST /admin/register`, `PATCH /admin/:id`, `DELETE /admin/:id`
+- A listagem inclui somente contas `ADMIN` e `SUPER_ADMIN`, não contas `USER`.
 - CRUD completo de contas administrativas (cria `User` com `Profile` associado).
 
 ### Residentes (`modules/resident`)

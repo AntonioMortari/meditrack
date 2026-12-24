@@ -16,6 +16,7 @@ describe('API (e2e, PostgreSQL)', () => {
   const suffix = `${Date.now()}`;
   const adminEmail = `e2e-admin-${suffix}@test.local`;
   const userEmail = `e2e-user-${suffix}@test.local`;
+  const superEmail = `e2e-super-${suffix}@test.local`;
   const password = 'e2e-password-1';
   const residentIds: string[] = [];
 
@@ -57,26 +58,41 @@ describe('API (e2e, PostgreSQL)', () => {
         profile: { create: { name: 'E2E User', initials: 'EU' } },
       },
     });
+    await prisma.user.create({
+      data: { email: superEmail, password: hash, role: 'SUPER_ADMIN' },
+    });
   });
 
   afterAll(async () => {
     await prisma.auditLog.deleteMany({
       where: {
         OR: [
-          { actorEmail: { in: [adminEmail, userEmail] } },
+          { actorEmail: { in: [adminEmail, userEmail, superEmail] } },
           { actorEmail: { contains: `e2e-ghost-${suffix}` } },
         ],
       },
     });
     await prisma.resident.deleteMany({ where: { id: { in: residentIds } } });
     await prisma.user.deleteMany({
-      where: { email: { in: [adminEmail, userEmail] } },
+      where: { email: { in: [adminEmail, userEmail, superEmail] } },
     });
     await app.close();
   });
 
   it('rejects unauthenticated requests', async () => {
     await request(app.getHttpServer()).get('/residents').expect(401);
+  });
+
+  it('lists administrators without presenting ordinary users as admins', async () => {
+    const token = await login(superEmail);
+    const response = await request(app.getHttpServer())
+      .get('/admin')
+      .set('Authorization', `Bearer ${token}`)
+      .expect(200);
+    const emails = response.body.map((user: { email: string }) => user.email);
+    expect(emails).toContain(adminEmail);
+    expect(emails).toContain(superEmail);
+    expect(emails).not.toContain(userEmail);
   });
 
   it('logout revokes the token in PostgreSQL and the token stops working', async () => {
