@@ -1,4 +1,8 @@
-import { INestApplication, ValidationPipe } from '@nestjs/common';
+import {
+  ConflictException,
+  INestApplication,
+  ValidationPipe,
+} from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import * as bcrypt from 'bcrypt';
 import request from 'supertest';
@@ -6,6 +10,7 @@ import { App } from 'supertest/types';
 import { AppModule } from '../src/app.module';
 import { PrismaService } from '../src/infra/database/prisma.service';
 import { DoseSchedulerService } from '../src/modules/doses/dose-scheduler.service';
+import { DosesService } from '../src/modules/doses/doses.service';
 import { zonedDateString } from '../src/shared/time';
 import { AllExceptionsFilter } from '../src/shared/filters/all-exceptions.filter';
 
@@ -693,5 +698,77 @@ describe('API (e2e, PostgreSQL)', () => {
       await audit(adminToken, { entity: 'Banana' }).expect(400);
       await audit(adminToken, { from: 'ontem' }).expect(400);
     });
+  });
+
+  it('does not erase a newer registration when a stale reopen resumes', async () => {
+    const resident = await prisma.resident.create({
+      data: { name: 'Reopen race', initials: 'RR', room: 'R', age: 75 },
+    });
+    residentIds.push(resident.id);
+    const prescription = await prisma.prescription.create({
+      data: {
+        residentId: resident.id,
+        drug: 'Race',
+        dose: '1mg',
+        frequency: '1x ao dia',
+        times: [],
+      },
+    });
+    const dose = await prisma.doseEvent.create({
+      data: {
+        residentId: resident.id,
+        prescriptionId: prescription.id,
+        scheduledFor: new Date(),
+        status: 'confirmed',
+        administeredAt: new Date(),
+        note: 'registro anterior',
+      },
+    });
+    let release!: () => void;
+    let read!: () => void;
+    const gate = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    const snapshotRead = new Promise<void>((resolve) => {
+      read = resolve;
+    });
+    const audit = { record: jest.fn() };
+    const wrapped = {
+      doseEvent: {
+        findUnique: async (args: any) => {
+          const result = await prisma.doseEvent.findUnique(args);
+          read();
+          await gate;
+          return result;
+        },
+        updateMany: (args: any) => prisma.doseEvent.updateMany(args),
+      },
+    };
+    const service = new DosesService(wrapped as any, {} as any, audit as any);
+    const reopening = service.reopen(dose.id);
+    try {
+      await snapshotRead;
+      await prisma.doseEvent.update({
+        where: { id: dose.id },
+        data: {
+          status: 'confirmed',
+          reopenedAt: new Date(),
+          administeredAt: new Date(),
+          note: 'registro novo',
+        },
+      });
+      const rejected =
+        expect(reopening).rejects.toBeInstanceOf(ConflictException);
+      release();
+      await rejected;
+      const latest = await prisma.doseEvent.findUniqueOrThrow({
+        where: { id: dose.id },
+      });
+      expect(latest.status).toBe('confirmed');
+      expect(latest.note).toBe('registro novo');
+      expect(audit.record).not.toHaveBeenCalled();
+    } finally {
+      release();
+    }
   });
 });

@@ -107,7 +107,9 @@ padrão Controller → Service → Repository (quando há acesso a dados mais el
   (total/pendentes/atrasadas/confirmadas/atrasadas-dadas/não administradas) e `overdue` calculado.
 - `PATCH /doses/:id/confirm` e `/skip` — qualquer usuário autenticado (cuidadores são `USER`); o responsável é
   sempre o usuário do token; update condicional evita registro duplo (409). `PATCH /doses/:id/reopen` — só
-  `ADMIN`/`SUPER_ADMIN` (apaga quem/quando/motivo; ainda não há trilha de auditoria).
+  `ADMIN`/`SUPER_ADMIN` (apaga quem/quando/motivo e registra o estado anterior na auditoria).
+- Ao reabrir, a API compara o registro observado com o estado atual antes de apagá-lo. Se ele mudar
+  durante a solicitação, retorna 409 para evitar sobrescrever uma nova administração.
 - `ResidentStatusService`: `Resident.status` vira `Atrasado` quando há dose atrasada hoje e volta a `Em dia`
   quando nada está atrasado; `Pausado` é manual e nunca é alterado.
 - **Fechamento automático:** a cada tick, doses `pending` com mais de `AUTO_CLOSE_AFTER_HOURS` (padrão 12 h)

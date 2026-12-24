@@ -121,6 +121,8 @@ describe('DosesService.skip and reopen', () => {
       status: 'confirmed',
       scheduledFor,
       administeredAt: at(2),
+      administeredById: 'u1',
+      reopenedAt: null,
       skipReason: null,
       note: 'ok',
       resident: { id: 'r1', name: 'Maria' },
@@ -133,8 +135,16 @@ describe('DosesService.skip and reopen', () => {
       '1.2.3.4',
       at(5),
     );
-    expect(prisma.doseEvent.update).toHaveBeenCalledWith({
-      where: { id: 'd1' },
+    expect(prisma.doseEvent.updateMany).toHaveBeenCalledWith({
+      where: {
+        id: 'd1',
+        status: 'confirmed',
+        reopenedAt: null,
+        administeredAt: at(2),
+        administeredById: 'u1',
+        skipReason: null,
+        note: 'ok',
+      },
       data: {
         status: 'pending',
         administeredAt: null,
@@ -165,7 +175,29 @@ describe('DosesService.skip and reopen', () => {
   it('reopening a pending dose changes nothing and records nothing', async () => {
     const { service, prisma, audit } = setup();
     await service.reopen('d1');
-    expect(prisma.doseEvent.update).not.toHaveBeenCalled();
+    expect(prisma.doseEvent.updateMany).not.toHaveBeenCalled();
+    expect(audit.record).not.toHaveBeenCalled();
+  });
+
+  it('rejects a stale reopen without erasing a concurrent registration or auditing it', async () => {
+    const { service, prisma, audit } = setup({
+      id: 'd1',
+      residentId: 'r1',
+      status: 'confirmed',
+      scheduledFor,
+      reopenedAt: null,
+      administeredAt: at(2),
+      administeredById: 'u1',
+      skipReason: null,
+      note: null,
+      resident: { id: 'r1', name: 'Maria' },
+      prescription: { drug: 'Losartana' },
+      administeredBy: null,
+    });
+    prisma.doseEvent.updateMany.mockResolvedValue({ count: 0 });
+    await expect(service.reopen('d1')).rejects.toBeInstanceOf(
+      ConflictException,
+    );
     expect(audit.record).not.toHaveBeenCalled();
   });
 });

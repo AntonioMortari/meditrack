@@ -221,8 +221,18 @@ export class DosesService {
     });
     if (!dose) throw new NotFoundException('Dose não encontrada.');
     if (dose.status === 'pending') return this.finish(id, dose.residentId, now);
-    await this.prisma.doseEvent.update({
-      where: { id },
+    // Reopen only the registration we read. Another user may have reopened and
+    // registered the same dose again while this request was in flight.
+    const { count } = await this.prisma.doseEvent.updateMany({
+      where: {
+        id,
+        status: dose.status,
+        reopenedAt: dose.reopenedAt,
+        administeredAt: dose.administeredAt,
+        administeredById: dose.administeredById,
+        skipReason: dose.skipReason,
+        note: dose.note,
+      },
       data: {
         status: 'pending',
         administeredAt: null,
@@ -232,6 +242,11 @@ export class DosesService {
         reopenedAt: now,
       },
     });
+    if (count !== 1) {
+      throw new ConflictException(
+        'Esta dose foi alterada. Atualize a agenda e tente novamente.',
+      );
+    }
 
     // Reopening erases who registered the dose, so the trail keeps what was there before.
     await this.audit.record({
