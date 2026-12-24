@@ -36,8 +36,9 @@ export class PrescriptionsRepository {
 
   async create(
     data: Prisma.PrescriptionUncheckedCreateInput,
+    tx: Prisma.TransactionClient = this.prisma,
   ): Promise<Prescription> {
-    return this.prisma.prescription.create({ data });
+    return tx.prescription.create({ data });
   }
 
   async findPage(
@@ -91,11 +92,15 @@ export class PrescriptionsRepository {
   async update(
     id: string,
     data: Prisma.PrescriptionUncheckedUpdateInput,
+    tx: Prisma.TransactionClient = this.prisma,
   ): Promise<Prescription> {
-    return this.prisma.prescription.update({ where: { id }, data });
+    return tx.prescription.update({ where: { id }, data });
   }
 
-  async remove(id: string): Promise<Prescription> {
-    return this.prisma.prescription.delete({ where: { id } });
+  async remove(
+    id: string,
+    tx: Prisma.TransactionClient = this.prisma,
+  ): Promise<Prescription> {
+    return tx.prescription.delete({ where: { id } });
   }
 }

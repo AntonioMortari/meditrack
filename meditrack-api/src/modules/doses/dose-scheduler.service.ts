@@ -4,6 +4,7 @@ import {
   OnModuleDestroy,
   OnModuleInit,
 } from '@nestjs/common';
+import { Prisma } from '@prisma/client';
 import { PrismaService } from '../../infra/database/prisma.service';
 import { addDays, dayRange, zonedDateString } from '../../shared/time';
 import {
@@ -80,8 +81,29 @@ export class DoseSchedulerService implements OnModuleInit, OnModuleDestroy {
   async generateForDate(
     dateStr: string,
     prescriptionId?: string,
+    tx?: Prisma.TransactionClient,
   ): Promise<number> {
-    const prescriptions = await this.prisma.prescription.findMany({
+    if (!tx) {
+      // Read each prescription under a row lock. A concurrent edit holds an exclusive
+      // lock while replacing its doses, so generation cannot reinsert an old schedule.
+      const ids = await this.prisma.prescription.findMany({
+        where: {
+          status: 'Ativa',
+          ...(prescriptionId ? { id: prescriptionId } : {}),
+        },
+        select: { id: true },
+      });
+      let total = 0;
+      for (const { id } of ids) {
+        total += await this.prisma.$transaction(async (client) => {
+          await client.$queryRaw`SELECT id FROM "Prescription" WHERE id = ${id} FOR SHARE`;
+          return this.generateForDate(dateStr, id, client);
+        });
+      }
+      return total;
+    }
+
+    const prescriptions = await tx.prescription.findMany({
       where: {
         status: 'Ativa',
         ...(prescriptionId ? { id: prescriptionId } : {}),
@@ -105,7 +127,7 @@ export class DoseSchedulerService implements OnModuleInit, OnModuleDestroy {
       })),
     );
     if (!data.length) return 0;
-    const { count } = await this.prisma.doseEvent.createMany({
+    const { count } = await tx.doseEvent.createMany({
       data,
       skipDuplicates: true,
     });
@@ -119,17 +141,36 @@ export class DoseSchedulerService implements OnModuleInit, OnModuleDestroy {
   async syncPrescription(
     prescriptionId: string,
     now = new Date(),
+    tx?: Prisma.TransactionClient,
+    affectedResidentIds?: string[],
   ): Promise<void> {
+    if (!tx) {
+      return this.prisma.$transaction(async (client) => {
+        await client.$queryRaw`SELECT id FROM "Prescription" WHERE id = ${prescriptionId} FOR UPDATE`;
+        await this.syncPrescription(
+          prescriptionId,
+          now,
+          client,
+          affectedResidentIds,
+        );
+      });
+    }
     const today = zonedDateString(now);
-    await this.prisma.doseEvent.deleteMany({
+    await tx.doseEvent.deleteMany({
       where: {
         prescriptionId,
         status: 'pending',
         scheduledFor: { gte: dayRange(today).start },
       },
     });
-    await this.generateForDate(today, prescriptionId);
-    await this.generateForDate(addDays(today, 1), prescriptionId);
-    await this.residentStatus.refresh(undefined, now);
+    await this.generateForDate(today, prescriptionId, tx);
+    await this.generateForDate(addDays(today, 1), prescriptionId, tx);
+    if (affectedResidentIds) {
+      for (const id of [...new Set(affectedResidentIds)].sort()) {
+        await this.residentStatus.refresh(id, now, tx);
+      }
+    } else {
+      await this.residentStatus.refresh(undefined, now, tx);
+    }
   }
 }

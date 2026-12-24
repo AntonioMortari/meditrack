@@ -3,12 +3,14 @@ import { PrescriptionsRepository } from './repositories/prescriptions.repository
 import { paginated, resolvePage } from '../../shared/pagination/pagination';
 import { DoseSchedulerService } from '../doses/dose-scheduler.service';
 import { ListPrescriptionsQueryDto } from './dto/list-prescriptions-query.dto';
+import { PrismaService } from '../../infra/database/prisma.service';
 
 @Injectable()
 export class PrescriptionService {
   constructor(
     private prescriptionsRepository: PrescriptionsRepository,
     private doseScheduler: DoseSchedulerService,
+    private prisma: PrismaService,
   ) {}
 
   async findAll(query: ListPrescriptionsQueryDto = {}) {
@@ -43,20 +45,40 @@ export class PrescriptionService {
 
   // Every write re-syncs the prescription's scheduled doses (today and tomorrow).
   async create(data: any) {
-    const created = await this.prescriptionsRepository.create(data);
-    await this.doseScheduler.syncPrescription(created.id);
-    return created;
+    return this.prisma.$transaction(async (tx) => {
+      const created = await this.prescriptionsRepository.create(data, tx);
+      await this.doseScheduler.syncPrescription(created.id, new Date(), tx, [
+        created.residentId,
+      ]);
+      return created;
+    });
   }
 
   async update(id: string, data: any) {
-    const updated = await this.prescriptionsRepository.update(id, data);
-    await this.doseScheduler.syncPrescription(id);
-    return updated;
+    return this.prisma.$transaction(async (tx) => {
+      const previous = await tx.$queryRaw<
+        Array<{ residentId: string }>
+      >`SELECT "residentId" FROM "Prescription" WHERE id = ${id} FOR UPDATE`;
+      const updated = await this.prescriptionsRepository.update(id, data, tx);
+      await this.doseScheduler.syncPrescription(
+        id,
+        new Date(),
+        tx,
+        [previous[0]?.residentId, updated.residentId].filter(
+          (value): value is string => !!value,
+        ),
+      );
+      return updated;
+    });
   }
 
   async remove(id: string) {
-    const removed = await this.prescriptionsRepository.remove(id);
-    await this.doseScheduler.syncPrescription(id);
-    return removed;
+    return this.prisma.$transaction(async (tx) => {
+      const removed = await this.prescriptionsRepository.remove(id, tx);
+      await this.doseScheduler.syncPrescription(id, new Date(), tx, [
+        removed.residentId,
+      ]);
+      return removed;
+    });
   }
 }

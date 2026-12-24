@@ -694,4 +694,166 @@ describe('API (e2e, PostgreSQL)', () => {
       await audit(adminToken, { from: 'ontem' }).expect(400);
     });
   });
+
+  describe('atomic prescription scheduling', () => {
+    let token: string;
+    let residentId: string;
+
+    beforeAll(async () => {
+      token = await login(adminEmail);
+      const resident = await request(app.getHttpServer())
+        .post('/residents')
+        .set('Authorization', `Bearer ${token}`)
+        .send({ name: `Atomic ${suffix}`, room: 'AT', age: 75 })
+        .expect(201);
+      residentId = resident.body.id;
+      residentIds.push(residentId);
+    });
+
+    const createPrescription = () =>
+      request(app.getHttpServer())
+        .post('/prescriptions')
+        .set('Authorization', `Bearer ${token}`)
+        .send({
+          drug: 'Atomic medicine',
+          residentId,
+          dose: '1mg',
+          frequency: '1x ao dia',
+          times: ['08:00'],
+          status: 'Ativa',
+        })
+        .expect(201);
+
+    it('rolls back the prescription and pending doses when regeneration fails', async () => {
+      const created = await createPrescription();
+      const id = created.body.id as string;
+      const before = await prisma.doseEvent.findMany({
+        where: { prescriptionId: id },
+        orderBy: { scheduledFor: 'asc' },
+      });
+      expect(before.length).toBeGreaterThan(0);
+      const scheduler = app.get(DoseSchedulerService);
+      const failure = jest
+        .spyOn(scheduler, 'generateForDate')
+        .mockRejectedValueOnce(new Error('simulated failure'));
+      try {
+        await request(app.getHttpServer())
+          .patch(`/prescriptions/${id}`)
+          .set('Authorization', `Bearer ${token}`)
+          .send({ status: 'Pausada' })
+          .expect(500);
+      } finally {
+        failure.mockRestore();
+      }
+      expect(
+        (await prisma.prescription.findUniqueOrThrow({ where: { id } })).status,
+      ).toBe('Ativa');
+      const after = await prisma.doseEvent.findMany({
+        where: { prescriptionId: id },
+        orderBy: { scheduledFor: 'asc' },
+      });
+      expect(after.map((dose) => dose.id)).toEqual(
+        before.map((dose) => dose.id),
+      );
+    });
+
+    it('rolls back creation and deletion when dose synchronization fails', async () => {
+      const scheduler = app.get(DoseSchedulerService);
+      const failure = jest
+        .spyOn(scheduler, 'generateForDate')
+        .mockRejectedValueOnce(new Error('simulated failure'));
+      try {
+        await request(app.getHttpServer())
+          .post('/prescriptions')
+          .set('Authorization', `Bearer ${token}`)
+          .send({
+            drug: 'Must rollback',
+            residentId,
+            dose: '1mg',
+            frequency: '1x ao dia',
+            times: ['08:00'],
+          })
+          .expect(500);
+      } finally {
+        failure.mockRestore();
+      }
+      expect(
+        await prisma.prescription.count({
+          where: { drug: 'Must rollback', residentId },
+        }),
+      ).toBe(0);
+
+      const created = await createPrescription();
+      const id = created.body.id as string;
+      const before = await prisma.doseEvent.count({
+        where: { prescriptionId: id },
+      });
+      const deletionFailure = jest
+        .spyOn(scheduler, 'generateForDate')
+        .mockRejectedValueOnce(new Error('simulated failure'));
+      try {
+        await request(app.getHttpServer())
+          .delete(`/prescriptions/${id}`)
+          .set('Authorization', `Bearer ${token}`)
+          .expect(500);
+      } finally {
+        deletionFailure.mockRestore();
+      }
+      expect(
+        await prisma.prescription.findUnique({ where: { id } }),
+      ).not.toBeNull();
+      expect(
+        await prisma.doseEvent.count({ where: { prescriptionId: id } }),
+      ).toBe(before);
+    });
+
+    it('does not regenerate an old schedule while an edit is in progress', async () => {
+      const created = await createPrescription();
+      const id = created.body.id as string;
+      const scheduler = app.get(DoseSchedulerService);
+      const original = scheduler.syncPrescription.bind(scheduler);
+      let release!: () => void;
+      let started!: () => void;
+      const gate = new Promise<void>((resolve) => {
+        release = resolve;
+      });
+      const locked = new Promise<void>((resolve) => {
+        started = resolve;
+      });
+      const spy = jest
+        .spyOn(scheduler, 'syncPrescription')
+        .mockImplementation(async (...args) => {
+          started();
+          await gate;
+          await original(...args);
+        });
+      try {
+        const update = request(app.getHttpServer())
+          .patch(`/prescriptions/${id}`)
+          .set('Authorization', `Bearer ${token}`)
+          .send({ status: 'Pausada' })
+          .then((response) => response);
+        await locked;
+        let generated = false;
+        const generation = scheduler
+          .generateForDate(zonedDateString(new Date()), id)
+          .then(() => {
+            generated = true;
+          });
+        await new Promise((resolve) => setTimeout(resolve, 100));
+        expect(generated).toBe(false);
+        release();
+        expect((await update).status).toBe(200);
+        await generation;
+        expect(
+          await prisma.doseEvent.count({
+            where: { prescriptionId: id, status: 'pending' },
+          }),
+        ).toBe(0);
+      } finally {
+        release();
+        spy.mockRestore();
+      }
+    });
+  });
 });
