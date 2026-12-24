@@ -62,6 +62,7 @@ Roteamento baseado em arquivos (TanStack Router), árvore gerada em `src/routeTr
 - `dashboard.tsx` — **Painel** com KPIs do dia (doses confirmadas/pendentes, residentes
   atrasados, adesão do mês), lista de eventos recentes e alertas — consome
   `GET /reports/dashboard`.
+  A data e a saudação usam o fuso da instituição, assim como a agenda de doses, e atualizam a cada minuto.
 - `residentes.tsx` (layout) / `residentes.index.tsx` (listagem) / `residentes.new.tsx` (criar) /
   `residentes.$id.edit.tsx` (editar) — **CRUD de residentes**.
 - `medicamentos.tsx` — **CRUD de prescrições de medicamentos**, vinculando medicamento a

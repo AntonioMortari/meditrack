@@ -1,7 +1,9 @@
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
+import { useEffect, useState } from "react";
 import { AdminShell } from "@/components/AdminShell";
 import { requireAuth } from "@/lib/auth";
 import { useDashboard, useMe } from "@/lib/queries";
+import { dashboardClock } from "@/lib/dashboard-clock";
 
 export const Route = createFileRoute("/dashboard")({
   beforeLoad: requireAuth,
@@ -24,13 +26,6 @@ const statusMap: Record<EventStatus, { label: string; cls: string; icon: string 
   pending: { label: "Pendente", cls: "bg-info-soft text-info", icon: "schedule" },
   late: { label: "Atrasada", cls: "bg-destructive-soft text-destructive", icon: "error" },
 };
-
-function greeting(): string {
-  const h = new Date().getHours();
-  if (h < 12) return "Bom dia";
-  if (h < 18) return "Boa tarde";
-  return "Boa noite";
-}
 
 function StatCard({
   label,
@@ -74,26 +69,23 @@ function StatCard({
 
 function Dashboard() {
   const navigate = useNavigate();
+  const [now, setNow] = useState(() => new Date());
+  useEffect(() => {
+    const timer = window.setInterval(() => setNow(new Date()), 60_000);
+    return () => window.clearInterval(timer);
+  }, []);
   const { data, isPending: loading, isError, error, refetch } = useDashboard();
   const { user } = useMe();
   const firstName = user?.profile?.name?.trim().split(/\s+/)[0];
 
-  const today = new Date().toLocaleDateString("pt-BR", {
-    weekday: "long",
-    day: "numeric",
-    month: "long",
-    year: "numeric",
-  });
+  const { greeting, date } = dashboardClock(now);
 
   const stats = data?.stats;
   const events = data?.events ?? [];
   const alerts = data?.alerts ?? [];
 
   return (
-    <AdminShell
-      title={firstName ? `${greeting()}, ${firstName} 👋` : greeting()}
-      subtitle={today.charAt(0).toUpperCase() + today.slice(1)}
-    >
+    <AdminShell title={firstName ? `${greeting}, ${firstName} 👋` : greeting} subtitle={date}>
       {loading ? (
         <div className="flex items-center justify-center p-20">
           <span
