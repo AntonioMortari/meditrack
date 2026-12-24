@@ -39,6 +39,7 @@ export function ResidentForm({
   onSubmit,
   initials,
   loading = false,
+  birthDateRequired = true,
 }: {
   mode: "create" | "edit";
   values: ResidentFormValues;
@@ -46,6 +47,7 @@ export function ResidentForm({
   onSubmit: (e: React.FormEvent) => void;
   initials: string;
   loading?: boolean;
+  birthDateRequired?: boolean;
 }) {
   const set = <K extends keyof ResidentFormValues>(k: K, v: ResidentFormValues[K]) =>
     onChange({ ...values, [k]: v });
@@ -100,9 +102,12 @@ export function ResidentForm({
             />
           </Field>
 
-          <Field label="Data de nascimento" icon="cake">
+          <Field
+            label={birthDateRequired ? "Data de nascimento" : "Data de nascimento (opcional)"}
+            icon="cake"
+          >
             <input
-              required
+              required={birthDateRequired}
               type="date"
               value={values.birthDate}
               onChange={(e) => set("birthDate", e.target.value)}

@@ -75,6 +75,7 @@ function EditResidentPage() {
           onSubmit={handleSubmit}
           initials={initials}
           loading={update.isPending}
+          birthDateRequired={Boolean(resident?.birthDate)}
         />
       </AdminShell>
     </RequireAction>
