@@ -1,4 +1,12 @@
-import { IsIn, IsOptional, IsString, IsUUID, Matches } from 'class-validator';
+import {
+  IsIn,
+  IsInt,
+  IsOptional,
+  IsString,
+  IsUUID,
+  Matches,
+  Min,
+} from 'class-validator';
 import { DATE_RE } from '../../../shared/time';
 
 export const DOSE_FILTERS = [
@@ -37,13 +45,20 @@ export class ListDosesQueryDto {
   status?: DoseFilter;
 }
 
-export class ConfirmDoseDto {
+export class DoseRevisionDto {
+  @IsOptional()
+  @IsInt()
+  @Min(0)
+  revision?: number;
+}
+
+export class ConfirmDoseDto extends DoseRevisionDto {
   @IsOptional()
   @IsString()
   note?: string;
 }
 
-export class SkipDoseDto {
+export class SkipDoseDto extends DoseRevisionDto {
   @IsString()
   @Matches(/\S{3,}/, { message: 'reason must have at least 3 characters' })
   reason: string;

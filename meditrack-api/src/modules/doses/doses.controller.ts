@@ -30,6 +30,7 @@ import { JwtAuthGuard } from '../../shared/guards/jwt-auth.guard';
 import { RolesGuard } from '../../shared/guards/roles.guard';
 import {
   ConfirmDoseDto,
+  DoseRevisionDto,
   ListDosesQueryDto,
   SkipDoseDto,
 } from './dto/list-doses-query.dto';
@@ -68,7 +69,11 @@ export class DosesController {
 
   @Patch(':id/reopen')
   @Roles('ADMIN', 'SUPER_ADMIN')
-  reopen(@Param('id', ParseUUIDPipe) id: string, @Req() req: any) {
-    return this.doses.reopen(id, req.user, req.ip);
+  reopen(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() dto: DoseRevisionDto,
+    @Req() req: any,
+  ) {
+    return this.doses.reopen(id, req.user, req.ip, undefined, dto?.revision);
   }
 }

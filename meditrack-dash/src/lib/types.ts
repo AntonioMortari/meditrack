@@ -211,6 +211,7 @@ export type DoseFilter = "pending" | "overdue" | DoseStatus;
 
 export type Dose = {
   id: string;
+  revision?: number;
   scheduledFor: string;
   status: DoseStatus;
   overdue: boolean;

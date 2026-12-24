@@ -8,13 +8,22 @@ import { DosesService } from './doses.service';
 const scheduledFor = new Date('2026-11-29T11:00:00Z'); // 08:00 São Paulo
 
 function setup(
-  dose: any = { id: 'd1', residentId: 'r1', status: 'pending', scheduledFor },
+  dose: any = {
+    id: 'd1',
+    residentId: 'r1',
+    prescriptionId: 'p1',
+    residentId: 'r1',
+    status: 'pending',
+    revision: 0,
+    scheduledFor,
+  },
 ) {
   const final = {
     id: 'd1',
     scheduledFor,
     status: 'confirmed',
     administeredAt: null,
+    administeredById: null,
     administeredBy: null,
     note: null,
     skipReason: null,
@@ -29,7 +38,24 @@ function setup(
       updateMany: jest.fn().mockResolvedValue({ count: 1 }),
       update: jest.fn().mockResolvedValue({}),
     },
+    resident: {
+      findUniqueOrThrow: jest
+        .fn()
+        .mockResolvedValue({ id: 'r1', name: 'Maria' }),
+    },
+    prescription: {
+      findUniqueOrThrow: jest
+        .fn()
+        .mockResolvedValue({ id: 'p1', drug: 'Losartana' }),
+    },
+    user: {
+      findUnique: jest.fn().mockResolvedValue({ id: 'u1', email: 'c@x.com' }),
+    },
+    profile: { findUnique: jest.fn().mockResolvedValue({ name: 'Carla' }) },
   } as any;
+  prisma.$transaction = jest.fn((fn: (tx: any) => Promise<unknown>) =>
+    fn(prisma),
+  );
   const residentStatus = {
     refresh: jest.fn().mockResolvedValue(undefined),
   } as any;
@@ -49,7 +75,7 @@ describe('DosesService.confirm', () => {
     const { service, prisma, residentStatus } = setup();
     await service.confirm('d1', 'u1', { note: ' ok ' }, at(5));
     expect(prisma.doseEvent.updateMany).toHaveBeenCalledWith({
-      where: { id: 'd1', status: 'pending' },
+      where: { id: 'd1', status: 'pending', revision: 0 },
       data: expect.objectContaining({
         status: 'confirmed',
         administeredById: 'u1',
@@ -57,7 +83,7 @@ describe('DosesService.confirm', () => {
         note: 'ok',
       }),
     });
-    expect(residentStatus.refresh).toHaveBeenCalledWith('r1', at(5));
+    expect(residentStatus.refresh).toHaveBeenCalledWith('r1', at(5), prisma);
   });
 
   it('marks the dose late when confirmed past the tolerance', async () => {
@@ -112,6 +138,9 @@ describe('DosesService.skip and reopen', () => {
       administeredById: 'u1',
       administeredAt: null,
     });
+    expect(prisma.doseEvent.updateMany.mock.calls[0][0].where).toMatchObject({
+      revision: 0,
+    });
   });
 
   it('reopen clears who/when/why and keeps the previous registration in the audit trail', async () => {
@@ -119,8 +148,11 @@ describe('DosesService.skip and reopen', () => {
       id: 'd1',
       residentId: 'r1',
       status: 'confirmed',
+      revision: 3,
       scheduledFor,
       administeredAt: at(2),
+      administeredById: 'u1',
+      reopenedAt: null,
       skipReason: null,
       note: 'ok',
       resident: { id: 'r1', name: 'Maria' },
@@ -133,8 +165,8 @@ describe('DosesService.skip and reopen', () => {
       '1.2.3.4',
       at(5),
     );
-    expect(prisma.doseEvent.update).toHaveBeenCalledWith({
-      where: { id: 'd1' },
+    expect(prisma.doseEvent.updateMany).toHaveBeenCalledWith({
+      where: { id: 'd1', status: 'confirmed', revision: 3 },
       data: {
         status: 'pending',
         administeredAt: null,
@@ -165,7 +197,30 @@ describe('DosesService.skip and reopen', () => {
   it('reopening a pending dose changes nothing and records nothing', async () => {
     const { service, prisma, audit } = setup();
     await service.reopen('d1');
-    expect(prisma.doseEvent.update).not.toHaveBeenCalled();
+    expect(prisma.doseEvent.updateMany).not.toHaveBeenCalled();
+    expect(audit.record).not.toHaveBeenCalled();
+  });
+
+  it('rejects a stale reopen without erasing a concurrent registration or auditing it', async () => {
+    const { service, prisma, audit } = setup({
+      id: 'd1',
+      residentId: 'r1',
+      status: 'confirmed',
+      revision: 4,
+      scheduledFor,
+      reopenedAt: null,
+      administeredAt: at(2),
+      administeredById: 'u1',
+      skipReason: null,
+      note: null,
+      resident: { id: 'r1', name: 'Maria' },
+      prescription: { drug: 'Losartana' },
+      administeredBy: null,
+    });
+    prisma.doseEvent.updateMany.mockResolvedValue({ count: 0 });
+    await expect(service.reopen('d1')).rejects.toBeInstanceOf(
+      ConflictException,
+    );
     expect(audit.record).not.toHaveBeenCalled();
   });
 });

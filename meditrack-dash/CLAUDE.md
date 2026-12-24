@@ -143,6 +143,8 @@ desatualizado.
   Filtros ficam na URL (`?date=&filter=&residentId=`), então o painel e o perfil do residente linkam direto.
 - `DoseRow` mostra a alergia do residente junto ao medicamento; `SkipDoseDialog` exige motivo.
   "Desfazer" aparece só para `can("dose:reopen")` (admins).
+- Ao registrar ou reabrir uma dose, o painel envia a revisão exibida; em conflito, mostra o erro
+  e atualiza os dados para evitar que uma tela antiga sobrescreva uma alteração mais recente.
 - `/residentes/$id` (perfil): alergias em destaque, dados, prescrições ativas e histórico de 7 dias.
 - `lib/time.ts` e a API usam o mesmo fuso (`America/Sao_Paulo`); `lib/doses.ts` tem rótulos/tons de status.
 

@@ -1,4 +1,8 @@
-import { INestApplication, ValidationPipe } from '@nestjs/common';
+import {
+  ConflictException,
+  INestApplication,
+  ValidationPipe,
+} from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import * as bcrypt from 'bcrypt';
 import request from 'supertest';
@@ -6,6 +10,8 @@ import { App } from 'supertest/types';
 import { AppModule } from '../src/app.module';
 import { PrismaService } from '../src/infra/database/prisma.service';
 import { DoseSchedulerService } from '../src/modules/doses/dose-scheduler.service';
+import { DosesService } from '../src/modules/doses/doses.service';
+import { ResidentStatusService } from '../src/modules/doses/resident-status.service';
 import { zonedDateString } from '../src/shared/time';
 import { AllExceptionsFilter } from '../src/shared/filters/all-exceptions.filter';
 
@@ -694,4 +700,301 @@ describe('API (e2e, PostgreSQL)', () => {
       await audit(adminToken, { from: 'ontem' }).expect(400);
     });
   });
+
+  it('rejects a stale reopen even when a concurrent update returns to the same values', async () => {
+    const resident = await prisma.resident.create({
+      data: { name: 'Reopen race', initials: 'RR', room: 'R', age: 75 },
+    });
+    residentIds.push(resident.id);
+    const prescription = await prisma.prescription.create({
+      data: {
+        residentId: resident.id,
+        drug: 'Race',
+        dose: '1mg',
+        frequency: '1x ao dia',
+        times: [],
+      },
+    });
+    const dose = await prisma.doseEvent.create({
+      data: {
+        residentId: resident.id,
+        prescriptionId: prescription.id,
+        scheduledFor: new Date(),
+        status: 'confirmed',
+        administeredAt: new Date(),
+        note: 'registro anterior',
+      },
+    });
+    let release!: () => void;
+    let read!: () => void;
+    const gate = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    const snapshotRead = new Promise<void>((resolve) => {
+      read = resolve;
+    });
+    const audit = { record: jest.fn() };
+    const wrapped = {
+      doseEvent: {
+        findUnique: async (args: any) => {
+          const result = await prisma.doseEvent.findUnique(args);
+          read();
+          await gate;
+          return result;
+        },
+        updateMany: (args: any) => prisma.doseEvent.updateMany(args),
+      },
+    };
+    (wrapped as any).$transaction = (fn: (tx: any) => Promise<unknown>) =>
+      fn(wrapped);
+    const service = new DosesService(wrapped as any, {} as any, audit as any);
+    const reopening = service.reopen(dose.id);
+    try {
+      await snapshotRead;
+      await prisma.doseEvent.update({
+        where: { id: dose.id },
+        data: { note: 'alteração intermediária' },
+      });
+      await prisma.doseEvent.update({
+        where: { id: dose.id },
+        data: { note: 'registro anterior' },
+      });
+      const rejected =
+        expect(reopening).rejects.toBeInstanceOf(ConflictException);
+      release();
+      await rejected;
+      const latest = await prisma.doseEvent.findUniqueOrThrow({
+        where: { id: dose.id },
+      });
+      expect(latest.status).toBe('confirmed');
+      expect(latest.note).toBe('registro anterior');
+      expect(latest.revision).toBe(dose.revision + 2);
+      expect(audit.record).not.toHaveBeenCalled();
+    } finally {
+      release();
+    }
+  });
+
+  it.each(['confirm', 'skip'] as const)(
+    'rejects a stale %s after a dose is registered and reopened concurrently',
+    async (action) => {
+      const resident = await prisma.resident.create({
+        data: { name: 'Pending race', initials: 'PR', room: 'R', age: 75 },
+      });
+      residentIds.push(resident.id);
+      const prescription = await prisma.prescription.create({
+        data: {
+          residentId: resident.id,
+          drug: 'Race',
+          dose: '1mg',
+          frequency: '1x ao dia',
+          times: [],
+        },
+      });
+      const dose = await prisma.doseEvent.create({
+        data: {
+          residentId: resident.id,
+          prescriptionId: prescription.id,
+          scheduledFor: new Date(),
+          status: 'pending',
+        },
+      });
+      let release!: () => void;
+      let read!: () => void;
+      const gate = new Promise<void>((resolve) => {
+        release = resolve;
+      });
+      const snapshotRead = new Promise<void>((resolve) => {
+        read = resolve;
+      });
+      const wrapped = {
+        doseEvent: {
+          findUnique: async (args: any) => {
+            const result = await prisma.doseEvent.findUnique(args);
+            read();
+            await gate;
+            return result;
+          },
+          updateMany: (args: any) => prisma.doseEvent.updateMany(args),
+        },
+      };
+      (wrapped as any).$transaction = (fn: (tx: any) => Promise<unknown>) =>
+        fn(wrapped);
+      const service = new DosesService(wrapped as any, {} as any, {} as any);
+      const operation =
+        action === 'confirm'
+          ? service.confirm(dose.id, 'unused-user', {})
+          : service.skip(dose.id, 'unused-user', { reason: 'teste' });
+      try {
+        await snapshotRead;
+        await prisma.doseEvent.update({
+          where: { id: dose.id },
+          data: { status: 'confirmed' },
+        });
+        await prisma.doseEvent.update({
+          where: { id: dose.id },
+          data: { status: 'pending' },
+        });
+        const rejected =
+          expect(operation).rejects.toBeInstanceOf(ConflictException);
+        release();
+        await rejected;
+        const latest = await prisma.doseEvent.findUniqueOrThrow({
+          where: { id: dose.id },
+        });
+        expect(latest.status).toBe('pending');
+        expect(latest.revision).toBe(dose.revision + 2);
+      } finally {
+        release();
+      }
+    },
+  );
+
+  it('rejects stale revisions supplied by clients and accepts current ones', async () => {
+    const token = await login(adminEmail);
+    const resident = await prisma.resident.create({
+      data: { name: 'Client revision', initials: 'CR', room: 'R', age: 75 },
+    });
+    residentIds.push(resident.id);
+    const prescription = await prisma.prescription.create({
+      data: {
+        residentId: resident.id,
+        drug: 'Revision',
+        dose: '1mg',
+        frequency: '1x ao dia',
+        times: [],
+      },
+    });
+    const scheduledFor = new Date(Date.now() - 60_000);
+    const first = await prisma.doseEvent.create({
+      data: {
+        residentId: resident.id,
+        prescriptionId: prescription.id,
+        scheduledFor,
+      },
+    });
+    const second = await prisma.doseEvent.create({
+      data: {
+        residentId: resident.id,
+        prescriptionId: prescription.id,
+        scheduledFor: new Date(scheduledFor.getTime() - 60_000),
+      },
+    });
+    const listed = await request(app.getHttpServer())
+      .get('/doses')
+      .query({ residentId: resident.id })
+      .set('Authorization', `Bearer ${token}`)
+      .expect(200);
+    expect(
+      listed.body.items.find((item: any) => item.id === first.id).revision,
+    ).toBe(first.revision);
+    await prisma.doseEvent.update({
+      where: { id: first.id },
+      data: { note: 'outro usuário' },
+    });
+    await request(app.getHttpServer())
+      .patch(`/doses/${first.id}/confirm`)
+      .set('Authorization', `Bearer ${token}`)
+      .send({ revision: first.revision })
+      .expect(409);
+    const currentFirst = await prisma.doseEvent.findUniqueOrThrow({
+      where: { id: first.id },
+    });
+    const confirmed = await request(app.getHttpServer())
+      .patch(`/doses/${first.id}/confirm`)
+      .set('Authorization', `Bearer ${token}`)
+      .send({ revision: currentFirst.revision })
+      .expect(200);
+
+    await prisma.doseEvent.update({
+      where: { id: second.id },
+      data: { note: 'outro usuário' },
+    });
+    await request(app.getHttpServer())
+      .patch(`/doses/${second.id}/skip`)
+      .set('Authorization', `Bearer ${token}`)
+      .send({ reason: 'Recusou', revision: second.revision })
+      .expect(409);
+    const currentSecond = await prisma.doseEvent.findUniqueOrThrow({
+      where: { id: second.id },
+    });
+    await request(app.getHttpServer())
+      .patch(`/doses/${second.id}/skip`)
+      .set('Authorization', `Bearer ${token}`)
+      .send({ reason: 'Recusou', revision: currentSecond.revision })
+      .expect(200);
+
+    await prisma.doseEvent.update({
+      where: { id: first.id },
+      data: { note: 'alterado depois' },
+    });
+    await request(app.getHttpServer())
+      .patch(`/doses/${first.id}/reopen`)
+      .set('Authorization', `Bearer ${token}`)
+      .send({ revision: confirmed.body.revision })
+      .expect(409);
+    const latest = await prisma.doseEvent.findUniqueOrThrow({
+      where: { id: first.id },
+    });
+    await request(app.getHttpServer())
+      .patch(`/doses/${first.id}/reopen`)
+      .set('Authorization', `Bearer ${token}`)
+      .send({ revision: latest.revision })
+      .expect(200);
+  });
+
+  it.each(['confirm', 'skip', 'reopen'] as const)(
+    'rolls back %s when resident status refresh fails',
+    async (action) => {
+      const token = await login(adminEmail);
+      const resident = await prisma.resident.create({
+        data: { name: 'Rollback dose', initials: 'RD', room: 'R', age: 75 },
+      });
+      residentIds.push(resident.id);
+      const prescription = await prisma.prescription.create({
+        data: {
+          residentId: resident.id,
+          drug: 'Rollback',
+          dose: '1mg',
+          frequency: '1x ao dia',
+          times: [],
+        },
+      });
+      const initialStatus = action === 'reopen' ? 'confirmed' : 'pending';
+      const dose = await prisma.doseEvent.create({
+        data: {
+          residentId: resident.id,
+          prescriptionId: prescription.id,
+          scheduledFor: new Date(Date.now() - 60_000),
+          status: initialStatus,
+        },
+      });
+      const failure = jest
+        .spyOn(app.get(ResidentStatusService), 'refresh')
+        .mockRejectedValueOnce(new Error('simulated refresh failure'));
+      try {
+        await request(app.getHttpServer())
+          .patch(`/doses/${dose.id}/${action}`)
+          .set('Authorization', `Bearer ${token}`)
+          .send(
+            action === 'skip'
+              ? { reason: 'Recusou', revision: dose.revision }
+              : { revision: dose.revision },
+          )
+          .expect(500);
+      } finally {
+        failure.mockRestore();
+      }
+      const latest = await prisma.doseEvent.findUniqueOrThrow({
+        where: { id: dose.id },
+      });
+      expect(latest.status).toBe(initialStatus);
+      expect(latest.revision).toBe(dose.revision);
+      expect(
+        await prisma.auditLog.count({
+          where: { entityId: dose.id, action: `dose.${action}` },
+        }),
+      ).toBe(0);
+    },
+  );
 });

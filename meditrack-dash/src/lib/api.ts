@@ -108,11 +108,12 @@ export const deleteProfessional = (id: string) =>
 // ---- Doses ----
 export const getDoses = (params: DosesParams = {}) =>
   request<DosesResponse>("/doses", { query: params });
-export const confirmDose = (id: string, note?: string) =>
-  request<Dose>(`/doses/${id}/confirm`, { method: "PATCH", body: { note } });
-export const skipDose = (id: string, reason: string, note?: string) =>
-  request<Dose>(`/doses/${id}/skip`, { method: "PATCH", body: { reason, note } });
-export const reopenDose = (id: string) => request<Dose>(`/doses/${id}/reopen`, { method: "PATCH" });
+export const confirmDose = (id: string, note?: string, revision?: number) =>
+  request<Dose>(`/doses/${id}/confirm`, { method: "PATCH", body: { note, revision } });
+export const skipDose = (id: string, reason: string, note?: string, revision?: number) =>
+  request<Dose>(`/doses/${id}/skip`, { method: "PATCH", body: { reason, note, revision } });
+export const reopenDose = (id: string, revision?: number) =>
+  request<Dose>(`/doses/${id}/reopen`, { method: "PATCH", body: { revision } });
 
 // ---- Audit ----
 export const getAudit = (params: AuditParams = {}) =>
