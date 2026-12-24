@@ -74,6 +74,7 @@ padrão Controller → Service → Repository (quando há acesso a dados mais el
 
 ### Residentes (`modules/resident`)
 - `GET /residents`, `GET /residents/:id` — leitura liberada para qualquer usuário autenticado.
+- Na listagem, a próxima dose usa eventos pendentes reais até o fim de amanhã, no fuso da instituição, em vez de inferir horários de prescrições.
 - `POST /residents`, `PUT /residents/:id`, `DELETE /residents/:id` — somente `ADMIN`/`SUPER_ADMIN`.
 - Modelo `Resident`: nome, iniciais, condição de saúde, quarto, idade, status (`Em dia`,
   `Atrasado`, `Programado`, `Pausado`), avatar. Relaciona com `Prescription` e `DoseEvent`.

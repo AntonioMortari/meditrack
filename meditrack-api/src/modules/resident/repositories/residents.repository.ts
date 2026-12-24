@@ -58,6 +58,21 @@ export class ResidentsRepository {
     return this.prisma.resident.count({ where: buildWhere(filter) });
   }
 
+  /** Earliest actual pending event per resident, through the end of tomorrow. */
+  async nextPending(residentIds: string[], until: Date) {
+    if (!residentIds.length) return [];
+    return this.prisma.doseEvent.findMany({
+      where: {
+        residentId: { in: residentIds },
+        status: 'pending',
+        scheduledFor: { lt: until },
+      },
+      select: { residentId: true, scheduledFor: true },
+      orderBy: { scheduledFor: 'asc' },
+      distinct: ['residentId'],
+    });
+  }
+
   async countByStatus(): Promise<Record<string, number>> {
     const groups = await this.prisma.resident.groupBy({
       by: ['status'],
