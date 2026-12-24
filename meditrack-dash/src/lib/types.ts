@@ -64,7 +64,7 @@ export type ResidentInput = {
   room: string;
   condition: string | null;
   birthDate: string | null;
-  gender: ResidentGender;
+  gender: ResidentGender | null;
   allergies: string | null;
   caregiver: string | null;
   emergencyContact: string | null;
