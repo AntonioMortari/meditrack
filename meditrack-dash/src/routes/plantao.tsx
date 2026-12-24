@@ -265,7 +265,10 @@ function PlantaoPage() {
                     busy={busy}
                     canReopen={can("dose:reopen")}
                     onConfirm={(dose) =>
-                      run(confirm.mutateAsync({ id: dose.id }), `${label(dose)}: dose confirmada`)
+                      run(
+                        confirm.mutateAsync({ id: dose.id, revision: dose.revision }),
+                        `${label(dose)}: dose confirmada`,
+                      )
                     }
                     onSkip={setSkipping}
                     onReopen={setReopening}
@@ -285,7 +288,10 @@ function PlantaoPage() {
         onClose={() => setSkipping(null)}
         onSubmit={async (reason, note) => {
           if (!skipping) return;
-          await run(skip.mutateAsync({ id: skipping.id, reason, note }), "Registro salvo");
+          await run(
+            skip.mutateAsync({ id: skipping.id, reason, note, revision: skipping.revision }),
+            "Registro salvo",
+          );
           setSkipping(null);
         }}
       />
@@ -303,7 +309,11 @@ function PlantaoPage() {
             <AlertDialogCancel>Cancelar</AlertDialogCancel>
             <AlertDialogAction
               onClick={async () => {
-                if (reopening) await run(reopen.mutateAsync(reopening.id), "Registro desfeito");
+                if (reopening)
+                  await run(
+                    reopen.mutateAsync({ id: reopening.id, revision: reopening.revision }),
+                    "Registro desfeito",
+                  );
                 setReopening(null);
               }}
             >

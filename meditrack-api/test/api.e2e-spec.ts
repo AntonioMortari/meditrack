@@ -844,4 +844,97 @@ describe('API (e2e, PostgreSQL)', () => {
       }
     },
   );
+
+  it('rejects stale revisions supplied by clients and accepts current ones', async () => {
+    const token = await login(adminEmail);
+    const resident = await prisma.resident.create({
+      data: { name: 'Client revision', initials: 'CR', room: 'R', age: 75 },
+    });
+    residentIds.push(resident.id);
+    const prescription = await prisma.prescription.create({
+      data: {
+        residentId: resident.id,
+        drug: 'Revision',
+        dose: '1mg',
+        frequency: '1x ao dia',
+        times: [],
+      },
+    });
+    const scheduledFor = new Date(Date.now() - 60_000);
+    const first = await prisma.doseEvent.create({
+      data: {
+        residentId: resident.id,
+        prescriptionId: prescription.id,
+        scheduledFor,
+      },
+    });
+    const second = await prisma.doseEvent.create({
+      data: {
+        residentId: resident.id,
+        prescriptionId: prescription.id,
+        scheduledFor: new Date(scheduledFor.getTime() - 60_000),
+      },
+    });
+    const listed = await request(app.getHttpServer())
+      .get('/doses')
+      .query({ residentId: resident.id })
+      .set('Authorization', `Bearer ${token}`)
+      .expect(200);
+    expect(
+      listed.body.items.find((item: any) => item.id === first.id).revision,
+    ).toBe(first.revision);
+    await prisma.doseEvent.update({
+      where: { id: first.id },
+      data: { note: 'outro usuário' },
+    });
+    await request(app.getHttpServer())
+      .patch(`/doses/${first.id}/confirm`)
+      .set('Authorization', `Bearer ${token}`)
+      .send({ revision: first.revision })
+      .expect(409);
+    const currentFirst = await prisma.doseEvent.findUniqueOrThrow({
+      where: { id: first.id },
+    });
+    const confirmed = await request(app.getHttpServer())
+      .patch(`/doses/${first.id}/confirm`)
+      .set('Authorization', `Bearer ${token}`)
+      .send({ revision: currentFirst.revision })
+      .expect(200);
+
+    await prisma.doseEvent.update({
+      where: { id: second.id },
+      data: { note: 'outro usuário' },
+    });
+    await request(app.getHttpServer())
+      .patch(`/doses/${second.id}/skip`)
+      .set('Authorization', `Bearer ${token}`)
+      .send({ reason: 'Recusou', revision: second.revision })
+      .expect(409);
+    const currentSecond = await prisma.doseEvent.findUniqueOrThrow({
+      where: { id: second.id },
+    });
+    await request(app.getHttpServer())
+      .patch(`/doses/${second.id}/skip`)
+      .set('Authorization', `Bearer ${token}`)
+      .send({ reason: 'Recusou', revision: currentSecond.revision })
+      .expect(200);
+
+    await prisma.doseEvent.update({
+      where: { id: first.id },
+      data: { note: 'alterado depois' },
+    });
+    await request(app.getHttpServer())
+      .patch(`/doses/${first.id}/reopen`)
+      .set('Authorization', `Bearer ${token}`)
+      .send({ revision: confirmed.body.revision })
+      .expect(409);
+    const latest = await prisma.doseEvent.findUniqueOrThrow({
+      where: { id: first.id },
+    });
+    await request(app.getHttpServer())
+      .patch(`/doses/${first.id}/reopen`)
+      .set('Authorization', `Bearer ${token}`)
+      .send({ revision: latest.revision })
+      .expect(200);
+  });
 });

@@ -223,17 +223,36 @@ export function useDoseMutations() {
       qc.invalidateQueries({ queryKey: ["residents"] }),
       qc.invalidateQueries({ queryKey: ["reports"] }),
     ]);
+  const refreshOnConflict = (error: Error) =>
+    error instanceof ApiError && error.status === 409 ? done() : undefined;
   return {
     confirm: useMutation({
-      mutationFn: ({ id, note }: { id: string; note?: string }) => api.confirmDose(id, note),
+      mutationFn: ({ id, note, revision }: { id: string; note?: string; revision?: number }) =>
+        api.confirmDose(id, note, revision),
       onSuccess: done,
+      onError: refreshOnConflict,
     }),
     skip: useMutation({
-      mutationFn: ({ id, reason, note }: { id: string; reason: string; note?: string }) =>
-        api.skipDose(id, reason, note),
+      mutationFn: ({
+        id,
+        reason,
+        note,
+        revision,
+      }: {
+        id: string;
+        reason: string;
+        note?: string;
+        revision?: number;
+      }) => api.skipDose(id, reason, note, revision),
       onSuccess: done,
+      onError: refreshOnConflict,
     }),
-    reopen: useMutation({ mutationFn: (id: string) => api.reopenDose(id), onSuccess: done }),
+    reopen: useMutation({
+      mutationFn: ({ id, revision }: { id: string; revision?: number }) =>
+        api.reopenDose(id, revision),
+      onSuccess: done,
+      onError: refreshOnConflict,
+    }),
   };
 }
 

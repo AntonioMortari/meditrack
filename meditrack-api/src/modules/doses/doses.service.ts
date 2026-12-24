@@ -62,6 +62,7 @@ export class DosesService {
   private present(d: DoseRow, now: Date) {
     return {
       id: d.id,
+      revision: d.revision,
       scheduledFor: d.scheduledFor,
       status: d.status,
       overdue: isOverdue(d.status, d.scheduledFor, now),
@@ -158,6 +159,10 @@ export class DosesService {
     now = new Date(),
   ) {
     const dose = await this.getOrFail(id);
+    if (dto.revision != null && dto.revision !== dose.revision)
+      throw new ConflictException(
+        'Esta dose foi alterada. Atualize a agenda e tente novamente.',
+      );
     if (dose.status !== 'pending')
       throw new ConflictException('Esta dose já foi registrada.');
     if (isTooEarly(dose.scheduledFor, now)) {
@@ -184,6 +189,10 @@ export class DosesService {
 
   async skip(id: string, userId: string, dto: SkipDoseDto, now = new Date()) {
     const dose = await this.getOrFail(id);
+    if (dto.revision != null && dto.revision !== dose.revision)
+      throw new ConflictException(
+        'Esta dose foi alterada. Atualize a agenda e tente novamente.',
+      );
     if (dose.status !== 'pending')
       throw new ConflictException('Esta dose já foi registrada.');
 
@@ -208,6 +217,7 @@ export class DosesService {
     actor?: AuditActor & { profile?: { name?: string } | null },
     ip?: string,
     now = new Date(),
+    expectedRevision?: number,
   ) {
     const dose = await this.prisma.doseEvent.findUnique({
       where: { id },
@@ -220,6 +230,10 @@ export class DosesService {
       },
     });
     if (!dose) throw new NotFoundException('Dose não encontrada.');
+    if (expectedRevision != null && expectedRevision !== dose.revision)
+      throw new ConflictException(
+        'Esta dose foi alterada. Atualize a agenda e tente novamente.',
+      );
     if (dose.status === 'pending') return this.finish(id, dose.residentId, now);
     // Reopen only the revision we read, even if the values later cycle back.
     const { count } = await this.prisma.doseEvent.updateMany({
