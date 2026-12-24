@@ -7,14 +7,12 @@ describe("exportAudit", () => {
   it.each([true, false])("preserves the server truncation flag: %s", async (truncated) => {
     vi.stubGlobal(
       "fetch",
-      vi
-        .fn()
-        .mockResolvedValue(
-          new Response("id;ação", {
-            status: 200,
-            headers: { "X-Export-Truncated": String(truncated) },
-          }),
-        ),
+      vi.fn().mockResolvedValue(
+        new Response("id;ação", {
+          status: 200,
+          headers: { "X-Export-Truncated": String(truncated) },
+        }),
+      ),
     );
     await expect(exportAudit()).resolves.toEqual({ csv: "id;ação", truncated });
   });
