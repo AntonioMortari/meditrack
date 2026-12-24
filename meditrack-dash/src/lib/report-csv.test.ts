@@ -20,6 +20,9 @@ describe("reportCsv", () => {
       { period: "7 dias", resident: "Todos", drug: "Todos" },
     );
     expect(csv.startsWith("\uFEFF")).toBe(true);
+    expect(csv).toContain(
+      "Finalizadas;No prazo;Não administradas;Com atraso;Adesão no horário (%)",
+    );
     expect(csv).toContain('"\'=HYPERLINK(""x"")"');
     expect(csv).toContain('"A;1";4;3;1;0;75');
   });

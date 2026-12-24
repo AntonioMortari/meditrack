@@ -17,11 +17,11 @@ export function reportCsv(
     "Filtro medicamento",
     "Residente",
     "Quarto",
-    "Programadas",
-    "Confirmadas",
+    "Finalizadas",
+    "No prazo",
     "Não administradas",
     "Com atraso",
-    "Adesão (%)",
+    "Adesão no horário (%)",
   ];
   const body = rows.map((r) => [
     filters.period,
