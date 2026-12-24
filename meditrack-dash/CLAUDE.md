@@ -124,7 +124,7 @@ desatualizado.
 
 - `http.ts` — único ponto de `fetch`: injeta o token, lê a mensagem do servidor, lança `ApiError` (com `status`
   e `retryAfter` no 429). **401** (exceto login) limpa a sessão e chama o handler registrado no `__root.tsx`,
-  que volta para `/`.
+  que volta para `/`; uma resposta atrasada de sessão anterior não encerra uma sessão mais recente.
 - `types.ts` — contrato com a API (DTOs). Atualize junto com `meditrack-api/src/modules/*/dto`.
 - `api.ts` — funções tipadas por endpoint; `fetchAllPages` percorre listas paginadas (exportações PDF).
 - `queries.ts` — chaves e hooks do TanStack Query (`useResidents`, `useResidentMutations`, `useMe`...).
