@@ -181,6 +181,7 @@ export class ReportsService {
       kpis: {
         adherenceRate: currentRate,
         adherenceDelta: currentRate - prevRate,
+        previousProgrammed: prevEvents.length,
         confirmed,
         skipped,
         late,

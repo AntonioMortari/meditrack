@@ -164,6 +164,7 @@ export type ReportsSummary = {
   kpis: {
     adherenceRate: number;
     adherenceDelta: number;
+    previousProgrammed?: number;
     confirmed: number;
     skipped: number;
     late: number;

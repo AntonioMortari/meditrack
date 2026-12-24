@@ -146,6 +146,7 @@ export function RelatoriosPage() {
 
   const kpis = data?.kpis;
   const hasFinalized = (kpis?.programmed ?? 0) > 0;
+  const hasPrevious = (kpis?.previousProgrammed ?? 0) > 0;
   const daily = hasFinalized ? (data?.dailyAdhesion ?? []) : [];
   const residents = data?.residents ?? [];
   const maxDaily = Math.max(1, ...daily.map((d) => d.value));
@@ -256,19 +257,25 @@ export function RelatoriosPage() {
               tone="success"
               value={hasFinalized ? `${kpis?.adherenceRate ?? 0}%` : "—"}
               hint={
-                hasFinalized
-                  ? `${(kpis?.adherenceDelta ?? 0) >= 0 ? "+" : ""}${kpis?.adherenceDelta ?? 0}% vs. período anterior`
-                  : "Sem doses finalizadas no período"
+                hasFinalized && hasPrevious
+                  ? `${(kpis?.adherenceDelta ?? 0) >= 0 ? "+" : ""}${kpis?.adherenceDelta ?? 0} p.p. vs. período anterior`
+                  : hasFinalized
+                    ? "Sem dados de comparação"
+                    : "Sem doses finalizadas no período"
               }
               hintIcon={
-                hasFinalized
+                hasFinalized && hasPrevious
                   ? (kpis?.adherenceDelta ?? 0) >= 0
                     ? "arrow_upward"
                     : "arrow_downward"
                   : undefined
               }
               hintTone={
-                hasFinalized ? ((kpis?.adherenceDelta ?? 0) >= 0 ? "success" : "danger") : "muted"
+                hasFinalized && hasPrevious
+                  ? (kpis?.adherenceDelta ?? 0) >= 0
+                    ? "success"
+                    : "danger"
+                  : "muted"
               }
             />
             <KpiCard

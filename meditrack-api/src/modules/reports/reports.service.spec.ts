@@ -22,4 +22,14 @@ describe('ReportsService', () => {
     const b = await service.summary({ period: '7' });
     expect(a).toEqual(b);
   });
+
+  it('reports whether the previous period contains finalized doses', async () => {
+    const { service, prisma } = setup();
+    prisma.doseEvent.findMany
+      .mockResolvedValueOnce([])
+      .mockResolvedValueOnce([{ status: 'late' }, { status: 'confirmed' }]);
+    expect(
+      (await service.summary({ period: '7' })).kpis.previousProgrammed,
+    ).toBe(2);
+  });
 });
