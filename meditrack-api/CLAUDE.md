@@ -146,6 +146,7 @@ padrão Controller → Service → Repository (quando há acesso a dados mais el
   denominador, não o total de doses agendadas.
   `previousProgrammed` informa quantas doses foram finalizadas no período anterior, permitindo
   identificar quando a variação percentual não tem base de comparação.
+  Cada ponto de `dailyAdhesion` inclui `total`, a quantidade de doses finalizadas naquele dia.
 
 ## Banco de dados (`prisma/schema.prisma`)
 

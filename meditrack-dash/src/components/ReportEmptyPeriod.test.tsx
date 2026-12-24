@@ -2,7 +2,11 @@ import { render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import { RelatoriosPage } from "@/routes/relatorios";
 
-const state = vi.hoisted(() => ({ finalized: 0, previous: 0 }));
+const state = vi.hoisted(() => ({
+  finalized: 0,
+  previous: 0,
+  daily: [{ day: "Qui", date: "2026-12-24", value: 0, total: 1 as number | undefined }],
+}));
 vi.mock("@tanstack/react-router", () => ({ createFileRoute: () => () => ({}) }));
 vi.mock("@/components/AdminShell", () => ({
   AdminShell: ({ children }: { children: React.ReactNode }) => <div>{children}</div>,
@@ -24,7 +28,7 @@ vi.mock("@/lib/queries", () => ({
         skipped: state.finalized,
         late: 0,
       },
-      dailyAdhesion: [{ day: "Qui", date: "2026-12-24", value: 0 }],
+      dailyAdhesion: state.daily,
       residents: [],
     },
   }),
@@ -53,5 +57,29 @@ describe("relatório sem doses finalizadas", () => {
     state.previous = 2;
     render(<RelatoriosPage />);
     expect(screen.getByText("+0 p.p. vs. período anterior")).toBeInTheDocument();
+  });
+
+  it("distingue um dia sem dados de outro com adesão zero", () => {
+    state.finalized = 1;
+    state.daily = [
+      { day: "Qua", date: "2026-12-23", value: 0, total: 0 },
+      { day: "Qui", date: "2026-12-24", value: 0, total: 1 },
+    ];
+    render(<RelatoriosPage />);
+    expect(
+      screen.getByRole("img", { name: "2026-12-23: sem doses finalizadas" }),
+    ).toHaveTextContent("—");
+    expect(
+      screen.getByRole("img", { name: "2026-12-24: 0% em 1 dose finalizada" }),
+    ).toHaveTextContent("0%");
+  });
+
+  it("não confunde valores de uma API antiga com amostras conhecidas", () => {
+    state.finalized = 1;
+    state.daily = [{ day: "Qui", date: "2026-12-24", value: 0, total: undefined }];
+    render(<RelatoriosPage />);
+    expect(
+      screen.getByText("Detalhamento diário indisponível nesta versão da API."),
+    ).toBeInTheDocument();
   });
 });

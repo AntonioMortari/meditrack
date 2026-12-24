@@ -116,6 +116,7 @@ export class ReportsService {
       day: DAY_LABELS[b.date.getDay()],
       date: b.date.toISOString().split('T')[0],
       value: rate(b.confirmed, b.total),
+      total: b.total,
     }));
 
     const byResident = new Map<

@@ -149,7 +149,8 @@ export function RelatoriosPage() {
   const hasPrevious = (kpis?.previousProgrammed ?? 0) > 0;
   const daily = hasFinalized ? (data?.dailyAdhesion ?? []) : [];
   const residents = data?.residents ?? [];
-  const maxDaily = Math.max(1, ...daily.map((d) => d.value));
+  const hasDailySamples = daily.every((d) => typeof d.total === "number");
+  const maxDaily = Math.max(1, ...daily.filter((d) => (d.total ?? 0) > 0).map((d) => d.value));
   const periodLabel = period === "30" ? "30 dias" : period === "month" ? "este mês" : "7 dias";
 
   return (
@@ -323,29 +324,44 @@ export function RelatoriosPage() {
                 <p className="text-center text-sm text-muted-foreground py-10">
                   Sem dados no período.
                 </p>
+              ) : !hasDailySamples ? (
+                <p className="text-center text-sm text-muted-foreground py-10">
+                  Detalhamento diário indisponível nesta versão da API.
+                </p>
               ) : (
                 <div
                   className="grid gap-2 items-end h-56"
                   style={{ gridTemplateColumns: `repeat(${daily.length}, minmax(0, 1fr))` }}
                 >
                   {daily.map((d, i) => {
-                    const heightPct = (d.value / maxDaily) * 100;
+                    const hasData = (d.total ?? 0) > 0;
+                    const heightPct = hasData ? (d.value / maxDaily) * 100 : 0;
                     const tone = rateBarClass(d.value);
                     return (
                       <div
                         key={`${d.date}-${i}`}
                         className="flex flex-col items-center gap-2 h-full"
+                        role="img"
+                        aria-label={
+                          hasData
+                            ? `${d.date}: ${d.value}% em ${d.total} ${d.total === 1 ? "dose finalizada" : "doses finalizadas"}`
+                            : `${d.date}: sem doses finalizadas`
+                        }
                       >
                         <div className="flex-1 w-full flex items-end">
                           <div
                             className={`w-full rounded-t-lg ${tone} transition-all`}
                             style={{ height: `${heightPct}%` }}
-                            title={`${d.date}: ${d.value}%`}
+                            title={
+                              hasData
+                                ? `${d.date}: ${d.value}%`
+                                : `${d.date}: sem doses finalizadas`
+                            }
                           />
                         </div>
-                        {daily.length <= 10 && (
+                        {(daily.length <= 10 || !hasData) && (
                           <span className="text-xs font-bold text-foreground tabular-nums">
-                            {d.value}%
+                            {hasData ? `${d.value}%` : "—"}
                           </span>
                         )}
                         <span className="text-[10px] font-semibold text-muted-foreground">

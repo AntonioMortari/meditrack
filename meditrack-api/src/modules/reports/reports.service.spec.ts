@@ -32,4 +32,25 @@ describe('ReportsService', () => {
       (await service.summary({ period: '7' })).kpis.previousProgrammed,
     ).toBe(2);
   });
+
+  it('includes daily sample sizes to distinguish no data from zero adherence', async () => {
+    const { service, prisma } = setup();
+    prisma.doseEvent.findMany
+      .mockResolvedValueOnce([
+        {
+          status: 'skipped',
+          scheduledFor: new Date(),
+          resident: { id: 'r1', name: 'Ana', initials: 'A', room: '1' },
+        },
+      ])
+      .mockResolvedValueOnce([]);
+    const result = await service.summary({ period: '7' });
+    expect(result.dailyAdhesion.filter((day) => day.total === 1)).toHaveLength(
+      1,
+    );
+    expect(result.dailyAdhesion.filter((day) => day.total === 0)).toHaveLength(
+      6,
+    );
+    expect(result.dailyAdhesion.find((day) => day.total === 1)?.value).toBe(0);
+  });
 });
