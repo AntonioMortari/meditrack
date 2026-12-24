@@ -69,6 +69,8 @@ Roteamento baseado em arquivos (TanStack Router), árvore gerada em `src/routeTr
   PDF (`exportTablePdf`).
 - `equipe.tsx` (layout) / `equipe.index.tsx` (listagem) / `equipe.new.tsx` (criar) /
   `equipe.$id.edit.tsx` (editar) — **CRUD de profissionais** (enfermeiros, cuidadores, médicos).
+- As edições de profissionais e residentes aguardam o carregamento dos dados antes de exibir o
+  formulário e oferecem nova tentativa quando a busca falha, preservando campos já editados em refetches.
 - `admins.tsx` (layout) / `admins.index.tsx` (listagem) / `admins.new.tsx` (criar) /
   `admins.$id.edit.tsx` (editar) — **CRUD de administradores**, restrito a `SUPER_ADMIN` na API.
 - `relatorios.tsx` — **Relatórios de adesão**: filtros por período (7/30 dias, mês),
