@@ -855,5 +855,33 @@ describe('API (e2e, PostgreSQL)', () => {
         spy.mockRestore();
       }
     });
+
+    it('keeps paused prescriptions empty with concurrent generators', async () => {
+      const created = await createPrescription();
+      const id = created.body.id as string;
+      const scheduler = app.get(DoseSchedulerService);
+      for (let attempt = 0; attempt < 4; attempt++) {
+        await request(app.getHttpServer())
+          .patch(`/prescriptions/${id}`)
+          .set('Authorization', `Bearer ${token}`)
+          .send({ status: 'Ativa' })
+          .expect(200);
+        const today = zonedDateString(new Date());
+        await Promise.all([
+          scheduler.generateForDate(today, id),
+          scheduler.generateForDate(today, id),
+          request(app.getHttpServer())
+            .patch(`/prescriptions/${id}`)
+            .set('Authorization', `Bearer ${token}`)
+            .send({ status: 'Pausada' })
+            .expect(200),
+        ]);
+        expect(
+          await prisma.doseEvent.count({
+            where: { prescriptionId: id, status: 'pending' },
+          }),
+        ).toBe(0);
+      }
+    });
   });
 });
