@@ -11,6 +11,8 @@ function setup(
   dose: any = {
     id: 'd1',
     residentId: 'r1',
+    prescriptionId: 'p1',
+    residentId: 'r1',
     status: 'pending',
     revision: 0,
     scheduledFor,
@@ -21,6 +23,7 @@ function setup(
     scheduledFor,
     status: 'confirmed',
     administeredAt: null,
+    administeredById: null,
     administeredBy: null,
     note: null,
     skipReason: null,
@@ -35,6 +38,20 @@ function setup(
       updateMany: jest.fn().mockResolvedValue({ count: 1 }),
       update: jest.fn().mockResolvedValue({}),
     },
+    resident: {
+      findUniqueOrThrow: jest
+        .fn()
+        .mockResolvedValue({ id: 'r1', name: 'Maria' }),
+    },
+    prescription: {
+      findUniqueOrThrow: jest
+        .fn()
+        .mockResolvedValue({ id: 'p1', drug: 'Losartana' }),
+    },
+    user: {
+      findUnique: jest.fn().mockResolvedValue({ id: 'u1', email: 'c@x.com' }),
+    },
+    profile: { findUnique: jest.fn().mockResolvedValue({ name: 'Carla' }) },
   } as any;
   prisma.$transaction = jest.fn((fn: (tx: any) => Promise<unknown>) =>
     fn(prisma),

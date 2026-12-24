@@ -155,9 +155,42 @@ export class DosesService {
     await this.residentStatus.refresh(residentId, now, tx);
     const dose = await tx.doseEvent.findUniqueOrThrow({
       where: { id },
-      include: doseInclude,
     });
-    return this.present(dose, now);
+    // Read relations sequentially: the pg adapter warns on concurrent queries
+    // against a single transaction connection when Prisma expands an include.
+    const resident = await tx.resident.findUniqueOrThrow({
+      where: { id: dose.residentId },
+      select: doseInclude.resident.select,
+    });
+    const prescription = await tx.prescription.findUniqueOrThrow({
+      where: { id: dose.prescriptionId },
+      select: doseInclude.prescription.select,
+    });
+    const administeredBy = await this.findAdministeredBy(
+      dose.administeredById,
+      tx,
+    );
+    return this.present(
+      { ...dose, resident, prescription, administeredBy },
+      now,
+    );
+  }
+
+  private async findAdministeredBy(
+    id: string | null,
+    tx: Prisma.TransactionClient,
+  ) {
+    if (!id) return null;
+    const user = await tx.user.findUnique({
+      where: { id },
+      select: { id: true, email: true },
+    });
+    if (!user) return null;
+    const profile = await tx.profile.findUnique({
+      where: { userId: id },
+      select: { name: true },
+    });
+    return { ...user, profile };
   }
 
   async confirm(
@@ -232,16 +265,7 @@ export class DosesService {
     expectedRevision?: number,
   ) {
     const { result, previous } = await this.prisma.$transaction(async (tx) => {
-      const dose = await tx.doseEvent.findUnique({
-        where: { id },
-        include: {
-          resident: { select: { id: true, name: true } },
-          prescription: { select: { drug: true } },
-          administeredBy: {
-            select: { email: true, profile: { select: { name: true } } },
-          },
-        },
-      });
+      const dose = await tx.doseEvent.findUnique({ where: { id } });
       if (!dose) throw new NotFoundException('Dose não encontrada.');
       if (expectedRevision != null && expectedRevision !== dose.revision)
         throw new ConflictException(
@@ -274,9 +298,19 @@ export class DosesService {
         );
       }
 
+      const administeredBy = await this.findAdministeredBy(
+        dose.administeredById,
+        tx,
+      );
+      const result = await this.finish(id, dose.residentId, now, tx);
       return {
-        result: await this.finish(id, dose.residentId, now, tx),
-        previous: dose,
+        result,
+        previous: {
+          ...dose,
+          administeredBy,
+          resident: result.resident,
+          prescription: result.prescription,
+        },
       };
     });
     if (!previous) return result;
