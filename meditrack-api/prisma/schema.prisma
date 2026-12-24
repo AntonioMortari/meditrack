@@ -77,6 +77,7 @@ model Prescription {
 
 model DoseEvent {
   id             String    @id @default(uuid())
+  revision       Int       @default(0)
   scheduledFor   DateTime
   status         String    @default("pending")
   administeredAt DateTime?

@@ -119,6 +119,7 @@ describe('DosesService.skip and reopen', () => {
       id: 'd1',
       residentId: 'r1',
       status: 'confirmed',
+      revision: 3,
       scheduledFor,
       administeredAt: at(2),
       administeredById: 'u1',
@@ -136,15 +137,7 @@ describe('DosesService.skip and reopen', () => {
       at(5),
     );
     expect(prisma.doseEvent.updateMany).toHaveBeenCalledWith({
-      where: {
-        id: 'd1',
-        status: 'confirmed',
-        reopenedAt: null,
-        administeredAt: at(2),
-        administeredById: 'u1',
-        skipReason: null,
-        note: 'ok',
-      },
+      where: { id: 'd1', status: 'confirmed', revision: 3 },
       data: {
         status: 'pending',
         administeredAt: null,
@@ -184,6 +177,7 @@ describe('DosesService.skip and reopen', () => {
       id: 'd1',
       residentId: 'r1',
       status: 'confirmed',
+      revision: 4,
       scheduledFor,
       reopenedAt: null,
       administeredAt: at(2),

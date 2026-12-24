@@ -700,7 +700,7 @@ describe('API (e2e, PostgreSQL)', () => {
     });
   });
 
-  it('does not erase a newer registration when a stale reopen resumes', async () => {
+  it('rejects a stale reopen even when a concurrent update returns to the same values', async () => {
     const resident = await prisma.resident.create({
       data: { name: 'Reopen race', initials: 'RR', room: 'R', age: 75 },
     });
@@ -750,12 +750,11 @@ describe('API (e2e, PostgreSQL)', () => {
       await snapshotRead;
       await prisma.doseEvent.update({
         where: { id: dose.id },
-        data: {
-          status: 'confirmed',
-          reopenedAt: new Date(),
-          administeredAt: new Date(),
-          note: 'registro novo',
-        },
+        data: { note: 'alteração intermediária' },
+      });
+      await prisma.doseEvent.update({
+        where: { id: dose.id },
+        data: { note: 'registro anterior' },
       });
       const rejected =
         expect(reopening).rejects.toBeInstanceOf(ConflictException);
@@ -765,7 +764,8 @@ describe('API (e2e, PostgreSQL)', () => {
         where: { id: dose.id },
       });
       expect(latest.status).toBe('confirmed');
-      expect(latest.note).toBe('registro novo');
+      expect(latest.note).toBe('registro anterior');
+      expect(latest.revision).toBe(dose.revision + 2);
       expect(audit.record).not.toHaveBeenCalled();
     } finally {
       release();
