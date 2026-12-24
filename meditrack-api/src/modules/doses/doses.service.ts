@@ -168,7 +168,7 @@ export class DosesService {
 
     // Conditional update: two caregivers tapping at once cannot both register the same dose.
     const { count } = await this.prisma.doseEvent.updateMany({
-      where: { id, status: 'pending' },
+      where: { id, status: 'pending', revision: dose.revision },
       data: {
         status: confirmationStatus(dose.scheduledFor, now),
         administeredAt: now,
@@ -188,7 +188,7 @@ export class DosesService {
       throw new ConflictException('Esta dose já foi registrada.');
 
     const { count } = await this.prisma.doseEvent.updateMany({
-      where: { id, status: 'pending' },
+      where: { id, status: 'pending', revision: dose.revision },
       data: {
         status: 'skipped',
         administeredAt: null,

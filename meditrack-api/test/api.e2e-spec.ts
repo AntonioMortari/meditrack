@@ -771,4 +771,77 @@ describe('API (e2e, PostgreSQL)', () => {
       release();
     }
   });
+
+  it.each(['confirm', 'skip'] as const)(
+    'rejects a stale %s after a dose is registered and reopened concurrently',
+    async (action) => {
+      const resident = await prisma.resident.create({
+        data: { name: 'Pending race', initials: 'PR', room: 'R', age: 75 },
+      });
+      residentIds.push(resident.id);
+      const prescription = await prisma.prescription.create({
+        data: {
+          residentId: resident.id,
+          drug: 'Race',
+          dose: '1mg',
+          frequency: '1x ao dia',
+          times: [],
+        },
+      });
+      const dose = await prisma.doseEvent.create({
+        data: {
+          residentId: resident.id,
+          prescriptionId: prescription.id,
+          scheduledFor: new Date(),
+          status: 'pending',
+        },
+      });
+      let release!: () => void;
+      let read!: () => void;
+      const gate = new Promise<void>((resolve) => {
+        release = resolve;
+      });
+      const snapshotRead = new Promise<void>((resolve) => {
+        read = resolve;
+      });
+      const wrapped = {
+        doseEvent: {
+          findUnique: async (args: any) => {
+            const result = await prisma.doseEvent.findUnique(args);
+            read();
+            await gate;
+            return result;
+          },
+          updateMany: (args: any) => prisma.doseEvent.updateMany(args),
+        },
+      };
+      const service = new DosesService(wrapped as any, {} as any, {} as any);
+      const operation =
+        action === 'confirm'
+          ? service.confirm(dose.id, 'unused-user', {})
+          : service.skip(dose.id, 'unused-user', { reason: 'teste' });
+      try {
+        await snapshotRead;
+        await prisma.doseEvent.update({
+          where: { id: dose.id },
+          data: { status: 'confirmed' },
+        });
+        await prisma.doseEvent.update({
+          where: { id: dose.id },
+          data: { status: 'pending' },
+        });
+        const rejected =
+          expect(operation).rejects.toBeInstanceOf(ConflictException);
+        release();
+        await rejected;
+        const latest = await prisma.doseEvent.findUniqueOrThrow({
+          where: { id: dose.id },
+        });
+        expect(latest.status).toBe('pending');
+        expect(latest.revision).toBe(dose.revision + 2);
+      } finally {
+        release();
+      }
+    },
+  );
 });

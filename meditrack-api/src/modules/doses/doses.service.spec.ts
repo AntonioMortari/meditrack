@@ -8,7 +8,13 @@ import { DosesService } from './doses.service';
 const scheduledFor = new Date('2026-11-29T11:00:00Z'); // 08:00 São Paulo
 
 function setup(
-  dose: any = { id: 'd1', residentId: 'r1', status: 'pending', scheduledFor },
+  dose: any = {
+    id: 'd1',
+    residentId: 'r1',
+    status: 'pending',
+    revision: 0,
+    scheduledFor,
+  },
 ) {
   const final = {
     id: 'd1',
@@ -49,7 +55,7 @@ describe('DosesService.confirm', () => {
     const { service, prisma, residentStatus } = setup();
     await service.confirm('d1', 'u1', { note: ' ok ' }, at(5));
     expect(prisma.doseEvent.updateMany).toHaveBeenCalledWith({
-      where: { id: 'd1', status: 'pending' },
+      where: { id: 'd1', status: 'pending', revision: 0 },
       data: expect.objectContaining({
         status: 'confirmed',
         administeredById: 'u1',
@@ -111,6 +117,9 @@ describe('DosesService.skip and reopen', () => {
       skipReason: 'Recusou',
       administeredById: 'u1',
       administeredAt: null,
+    });
+    expect(prisma.doseEvent.updateMany.mock.calls[0][0].where).toMatchObject({
+      revision: 0,
     });
   });
 

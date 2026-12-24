@@ -108,9 +108,9 @@ padrão Controller → Service → Repository (quando há acesso a dados mais el
 - `PATCH /doses/:id/confirm` e `/skip` — qualquer usuário autenticado (cuidadores são `USER`); o responsável é
   sempre o usuário do token; update condicional evita registro duplo (409). `PATCH /doses/:id/reopen` — só
   `ADMIN`/`SUPER_ADMIN` (apaga quem/quando/motivo e registra o estado anterior na auditoria).
-- Ao reabrir, a API compara a revisão observada com a atual antes de apagar o registro. Um trigger
+- Ao confirmar, não administrar ou reabrir, a API compara a revisão observada com a atual. Um trigger
   do PostgreSQL incrementa a revisão a cada atualização, inclusive por versões antigas da API; se
-  ela mudar durante a solicitação, a reabertura retorna 409 e não sobrescreve uma nova administração.
+  ela mudar durante a solicitação, a operação retorna 409 e não sobrescreve o estado novo.
 - `ResidentStatusService`: `Resident.status` vira `Atrasado` quando há dose atrasada hoje e volta a `Em dia`
   quando nada está atrasado; `Pausado` é manual e nunca é alterado.
 - **Fechamento automático:** a cada tick, doses `pending` com mais de `AUTO_CLOSE_AFTER_HOURS` (padrão 12 h)
