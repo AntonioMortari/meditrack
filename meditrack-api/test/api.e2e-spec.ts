@@ -883,5 +883,21 @@ describe('API (e2e, PostgreSQL)', () => {
         ).toBe(0);
       }
     });
+
+    it('does not duplicate doses when concurrent instances generate the same schedule', async () => {
+      const created = await createPrescription();
+      const id = created.body.id as string;
+      await prisma.doseEvent.deleteMany({ where: { prescriptionId: id } });
+      const scheduler = app.get(DoseSchedulerService);
+      const today = zonedDateString(new Date());
+      await Promise.all([
+        scheduler.generateForDate(today, id),
+        scheduler.generateForDate(today, id),
+        scheduler.generateForDate(today, id),
+      ]);
+      expect(
+        await prisma.doseEvent.count({ where: { prescriptionId: id } }),
+      ).toBe(1);
+    });
   });
 });
