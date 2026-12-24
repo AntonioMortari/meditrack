@@ -69,7 +69,11 @@ export function AdminShell({
   }, [mustChange, pathname, navigate]);
 
   const handleLogout = async () => {
-    await signOut();
+    if (!(await signOut())) {
+      queryClient.clear();
+      window.location.reload();
+      return;
+    }
     queryClient.clear();
     navigate({ to: "/" });
   };
