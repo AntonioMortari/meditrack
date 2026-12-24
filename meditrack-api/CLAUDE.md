@@ -159,6 +159,8 @@ Dump de referência do banco em `db-dump/meditrack_postgres.sql` (ver `db-dump/R
 
 ## Infra transversal (`src/shared/` e `src/main.ts`)
 
+- `GET /health` verifica que o processo responde; `GET /health/ready` consulta o banco e responde 503 se ele estiver indisponível, sem expor detalhes do erro.
+
 - `AllExceptionsFilter` — filtro global de exceções.
 - `LoggingInterceptor` — interceptor global de log de requisições.
 - CORS: `CORS_ORIGIN` (lista separada por vírgula) ou reflete a origin (dev).
