@@ -147,11 +147,11 @@ function Dashboard() {
               badgeCls="bg-destructive-soft text-destructive"
             />
             <StatCard
-              label="Adesão geral (mês)"
+              label="Adesão no horário (mês)"
               icon="trending_up"
               iconBg="bg-primary-soft text-primary"
               value={`${stats?.monthAdherence ?? 0}%`}
-              sub="doses confirmadas"
+              sub="das doses finalizadas"
               badge="Mês atual"
               badgeCls="bg-primary-soft text-primary"
             />

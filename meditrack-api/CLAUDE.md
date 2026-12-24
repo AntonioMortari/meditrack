@@ -141,6 +141,9 @@ padrão Controller → Service → Repository (quando há acesso a dados mais el
   confirmadas, puladas, atrasadas, taxa), média de atraso em minutos. Toda a lógica de cálculo
   vive em `reports.service.ts` (sem tabelas agregadas — calcula on-the-fly a partir de
   `DoseEvent`). Sem cache; `period` desconhecido vira 7 dias.
+  A taxa atual mede pontualidade: apenas `confirmed` entra no numerador; o denominador inclui
+  `confirmed`, `late` e `skipped`, mas não doses `pending`. `programmed` no retorno é esse
+  denominador, não o total de doses agendadas.
 
 ## Banco de dados (`prisma/schema.prisma`)
 

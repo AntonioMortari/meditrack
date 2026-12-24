@@ -74,6 +74,8 @@ Roteamento baseado em arquivos (TanStack Router), árvore gerada em `src/routeTr
 - `relatorios.tsx` — **Relatórios de adesão**: filtros por período (7/30 dias, mês),
   residente e medicamento; KPIs, gráfico diário de adesão (recharts), tabela por residente;
   exportação em PDF. Consome `GET /reports/summary`.
+  A taxa apresentada é de adesão no horário: doses confirmadas no prazo divididas pelas finalizadas,
+  sem incluir pendentes; essa definição aparece no painel e no PDF.
 - `configuracoes.tsx` — Configurações da conta/aplicação.
 - `__root.tsx` — layout raiz: `QueryClientProvider`, `Toaster` (sonner), meta tags, páginas de
   404 e erro genérico.

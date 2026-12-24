@@ -111,18 +111,26 @@ function RelatoriosPage() {
         : (residentOptions.find((r) => r.id === residentId)?.name ?? "—");
     exportTablePdf({
       title: "Relatório de Adesão",
-      subtitle: "Análise de aderência aos tratamentos prescritos",
+      subtitle: "Adesão no horário: doses no prazo / doses finalizadas; pendentes não entram.",
       filename: `meditrack-relatorio-adesao-${new Date().toISOString().split("T")[0]}.pdf`,
       meta: [
         { label: "Período", value: periodLabel },
         { label: "Residente", value: residentLabel },
         { label: "Medicamento", value: drug === "all" ? "Todos" : drug },
-        { label: "Taxa de adesão", value: `${data.kpis.adherenceRate}%` },
-        { label: "Confirmadas", value: String(data.kpis.confirmed) },
-        { label: "Puladas", value: String(data.kpis.skipped) },
+        { label: "Adesão no horário", value: `${data.kpis.adherenceRate}%` },
+        { label: "No prazo", value: String(data.kpis.confirmed) },
+        { label: "Não administradas", value: String(data.kpis.skipped) },
         { label: "Com atraso", value: String(data.kpis.late) },
       ],
-      head: ["Residente", "Quarto", "Programadas", "Confirmadas", "Puladas", "Atraso", "Taxa (%)"],
+      head: [
+        "Residente",
+        "Quarto",
+        "Finalizadas",
+        "No prazo",
+        "Não administradas",
+        "Atraso",
+        "Taxa (%)",
+      ],
       body: data.residents.map((r) => [
         r.name,
         r.room,
@@ -242,7 +250,7 @@ function RelatoriosPage() {
         <>
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
             <KpiCard
-              label="Taxa de adesão"
+              label="Adesão no horário"
               icon="percent"
               tone="success"
               value={`${kpis?.adherenceRate ?? 0}%`}
@@ -251,19 +259,19 @@ function RelatoriosPage() {
               hintTone={(kpis?.adherenceDelta ?? 0) >= 0 ? "success" : "danger"}
             />
             <KpiCard
-              label="Doses confirmadas"
+              label="Doses no prazo"
               icon="check_circle"
               tone="primary"
               value={String(kpis?.confirmed ?? 0)}
-              hint={`/ ${kpis?.programmed ?? 0} programadas`}
+              hint={`/ ${kpis?.programmed ?? 0} finalizadas`}
               hintTone="muted"
             />
             <KpiCard
-              label="Doses puladas"
+              label="Não administradas"
               icon="cancel"
               tone="danger"
               value={String(kpis?.skipped ?? 0)}
-              hint="Não confirmadas"
+              hint="Inclui doses sem registro"
               hintIcon="warning"
               hintTone="warning"
             />
@@ -277,11 +285,17 @@ function RelatoriosPage() {
             />
           </div>
 
+          <p className="text-sm text-muted-foreground">
+            A taxa considera doses confirmadas até 30 minutos após o horário, divididas pelas doses
+            finalizadas (no prazo, administradas com atraso ou não administradas). Doses pendentes
+            ficam fora do cálculo.
+          </p>
+
           <section className="rounded-2xl border border-border bg-card overflow-hidden">
             <header className="px-6 py-5 border-b border-border">
               <h2 className="text-base font-bold text-foreground">Adesão Diária ({periodLabel})</h2>
               <p className="text-xs text-muted-foreground">
-                Percentual de doses confirmadas por dia
+                Percentual de doses finalizadas confirmadas no prazo por dia
               </p>
             </header>
             <div className="p-6">
@@ -353,12 +367,12 @@ function RelatoriosPage() {
                   <tr>
                     <th className="text-left font-semibold px-6 py-3">Residente</th>
                     <th className="text-left font-semibold px-3 py-3">Quarto</th>
-                    <th className="text-right font-semibold px-3 py-3">Prog.</th>
-                    <th className="text-right font-semibold px-3 py-3">Conf.</th>
-                    <th className="text-right font-semibold px-3 py-3">Puladas</th>
+                    <th className="text-right font-semibold px-3 py-3">Finalizadas</th>
+                    <th className="text-right font-semibold px-3 py-3">No prazo</th>
+                    <th className="text-right font-semibold px-3 py-3">Não administradas</th>
                     <th className="text-right font-semibold px-3 py-3">Atraso</th>
                     <th className="text-left font-semibold px-6 py-3 min-w-[220px]">
-                      Taxa de adesão
+                      Adesão no horário
                     </th>
                   </tr>
                 </thead>
