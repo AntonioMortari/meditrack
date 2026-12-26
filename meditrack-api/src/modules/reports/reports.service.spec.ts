@@ -84,6 +84,38 @@ describe('ReportsService', () => {
       day: 'Seg',
       date: '2026-11-30',
       value: 100,
+      total: 1,
     });
+  });
+
+  it('reports whether the previous period contains finalized doses', async () => {
+    const { service, prisma } = setup();
+    prisma.doseEvent.findMany
+      .mockResolvedValueOnce([])
+      .mockResolvedValueOnce([{ status: 'late' }, { status: 'confirmed' }]);
+    expect(
+      (await service.summary({ period: '7' })).kpis.previousProgrammed,
+    ).toBe(2);
+  });
+
+  it('includes daily sample sizes to distinguish no data from zero adherence', async () => {
+    const { service, prisma } = setup();
+    prisma.doseEvent.findMany
+      .mockResolvedValueOnce([
+        {
+          status: 'skipped',
+          scheduledFor: new Date(),
+          resident: { id: 'r1', name: 'Ana', initials: 'A', room: '1' },
+        },
+      ])
+      .mockResolvedValueOnce([]);
+    const result = await service.summary({ period: '7' });
+    expect(result.dailyAdhesion.filter((day) => day.total === 1)).toHaveLength(
+      1,
+    );
+    expect(result.dailyAdhesion.filter((day) => day.total === 0)).toHaveLength(
+      6,
+    );
+    expect(result.dailyAdhesion.find((day) => day.total === 1)?.value).toBe(0);
   });
 });

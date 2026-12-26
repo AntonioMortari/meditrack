@@ -111,6 +111,7 @@ export class ReportsService {
       day: DAY_LABELS[weekdayOf(b.date)],
       date: b.date,
       value: rate(b.confirmed, b.total),
+      total: b.total,
     }));
 
     const byResident = new Map<
@@ -176,6 +177,7 @@ export class ReportsService {
       kpis: {
         adherenceRate: currentRate,
         adherenceDelta: currentRate - prevRate,
+        previousProgrammed: prevEvents.length,
         confirmed,
         skipped,
         late,

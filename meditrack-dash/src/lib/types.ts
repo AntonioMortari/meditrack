@@ -171,13 +171,14 @@ export type ReportsSummary = {
   kpis: {
     adherenceRate: number;
     adherenceDelta: number;
+    previousProgrammed?: number;
     confirmed: number;
     skipped: number;
     late: number;
     programmed: number;
     avgLateMin: number;
   };
-  dailyAdhesion: { day: string; date: string; value: number }[];
+  dailyAdhesion: { day: string; date: string; value: number; total?: number }[];
   residents: {
     id: string;
     name: string;
