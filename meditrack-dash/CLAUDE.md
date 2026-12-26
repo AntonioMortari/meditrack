@@ -138,6 +138,8 @@ desatualizado.
 - `permissions.ts` — `can(role, action)` espelha os `@Roles()` da API; a UI esconde o que daria 403
   (`useMe().can(...)`, `<RequireAction>`). A API continua sendo a fonte da verdade.
 - `resident-mapper.ts` / `professional-mapper.ts` — formulário ⇄ API. Campos opcionais em branco vão como `null`.
+- Gênero de residente não informado permanece vazio ao editar, em vez de assumir feminino; o formulário
+  permite selecionar ou limpar essa informação.
 - Listas (`/residentes`, `/medicamentos`, `/equipe`) paginam e buscam **no servidor** (`?page=&pageSize=&q=`);
   os cartões de totais vêm de `stats` na resposta. Selects usam `/residents/options` e `/prescriptions/drugs`.
 - Deploy: Docker (Coolify) ou Cloudflare Workers. O `Dockerfile` é de produção e também alimenta o `docker compose` local.
