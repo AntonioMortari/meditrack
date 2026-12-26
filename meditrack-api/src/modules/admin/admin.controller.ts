@@ -8,6 +8,8 @@ import {
   Param,
   Delete,
   Get,
+  Req,
+  ForbiddenException,
 } from '@nestjs/common';
 import { AdminService } from './admin.service';
 import { CreateAdminDto } from './dto/create-admin.dto';
@@ -54,14 +56,27 @@ export class AdminController {
   async update(
     @Param('id') id: string,
     @Body() updateAdminDto: UpdateAdminDto,
+    @Req() req: { user: { id: string } },
   ) {
+    if (
+      id === req.user.id &&
+      updateAdminDto.role &&
+      updateAdminDto.role !== 'SUPER_ADMIN'
+    ) {
+      throw new ForbiddenException(
+        'Não é possível reduzir o próprio nível de acesso.',
+      );
+    }
     return this.adminService.update(id, updateAdminDto);
   }
 
   @Roles('SUPER_ADMIN')
   @Audit({ action: 'admin.delete', entity: 'Admin' })
   @Delete(':id')
-  async remove(@Param('id') id: string) {
+  async remove(@Param('id') id: string, @Req() req: { user: { id: string } }) {
+    if (id === req.user.id) {
+      throw new ForbiddenException('Não é possível remover a própria conta.');
+    }
     return this.adminService.remove(id);
   }
 }
