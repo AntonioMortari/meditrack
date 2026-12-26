@@ -16,6 +16,8 @@ describe('API (e2e, PostgreSQL)', () => {
   const suffix = `${Date.now()}`;
   const adminEmail = `e2e-admin-${suffix}@test.local`;
   const userEmail = `e2e-user-${suffix}@test.local`;
+  const superEmail = `e2e-admin-list-super-${suffix}@test.local`;
+  const temporaryEmail = `e2e-temporary-${suffix}@test.local`;
   const password = 'e2e-password-1';
   const residentIds: string[] = [];
 
@@ -57,26 +59,160 @@ describe('API (e2e, PostgreSQL)', () => {
         profile: { create: { name: 'E2E User', initials: 'EU' } },
       },
     });
+    await prisma.user.create({
+      data: { email: superEmail, password: hash, role: 'SUPER_ADMIN' },
+    });
+    await prisma.user.create({
+      data: {
+        email: temporaryEmail,
+        password: hash,
+        role: 'ADMIN',
+        mustChangePassword: true,
+      },
+    });
   });
 
   afterAll(async () => {
     await prisma.auditLog.deleteMany({
       where: {
         OR: [
-          { actorEmail: { in: [adminEmail, userEmail] } },
+          {
+            actorEmail: {
+              in: [adminEmail, userEmail, superEmail, temporaryEmail],
+            },
+          },
           { actorEmail: { contains: `e2e-ghost-${suffix}` } },
         ],
       },
     });
     await prisma.resident.deleteMany({ where: { id: { in: residentIds } } });
     await prisma.user.deleteMany({
-      where: { email: { in: [adminEmail, userEmail] } },
+      where: {
+        email: { in: [adminEmail, userEmail, superEmail, temporaryEmail] },
+      },
     });
     await app.close();
   });
 
   it('rejects unauthenticated requests', async () => {
     await request(app.getHttpServer()).get('/residents').expect(401);
+  });
+
+  it('lists administrators without presenting ordinary users as admins', async () => {
+    const token = await login(superEmail);
+    const response = await request(app.getHttpServer())
+      .get('/admin')
+      .set('Authorization', `Bearer ${token}`)
+      .expect(200);
+    const emails = response.body.map((user: { email: string }) => user.email);
+    expect(emails).toContain(adminEmail);
+    expect(emails).toContain(superEmail);
+    expect(emails).not.toContain(userEmail);
+  });
+
+  it('shows the earliest actual pending dose in the resident list', async () => {
+    const token = await login(adminEmail);
+    const resident = await prisma.resident.create({
+      data: {
+        name: `E2E Próxima ${suffix}`,
+        initials: 'EP',
+        room: 'E2E',
+        age: 70,
+      },
+    });
+    residentIds.push(resident.id);
+    const prescription = await prisma.prescription.create({
+      data: {
+        residentId: resident.id,
+        drug: 'Teste',
+        dose: '1',
+        frequency: '1x por semana',
+        times: ['08:00'],
+      },
+    });
+    const first = new Date(Date.now() + 20 * 60_000);
+    const second = new Date(Date.now() + 40 * 60_000);
+    await prisma.doseEvent.createMany({
+      data: [first, second].map((scheduledFor) => ({
+        residentId: resident.id,
+        prescriptionId: prescription.id,
+        scheduledFor,
+      })),
+    });
+    const response = await request(app.getHttpServer())
+      .get('/residents')
+      .query({ q: `E2E Próxima ${suffix}` })
+      .set('Authorization', `Bearer ${token}`)
+      .expect(200);
+    const time = new Intl.DateTimeFormat('pt-BR', {
+      timeZone: 'America/Sao_Paulo',
+      hour: '2-digit',
+      minute: '2-digit',
+    }).format(first);
+    expect(response.body.items[0].nextDose).toContain(time);
+  });
+
+  it('only administrators can save institution settings', async () => {
+    const adminToken = await login(adminEmail);
+    const userToken = await login(userEmail);
+    const original = await prisma.institution.findUnique({
+      where: { id: 'default' },
+    });
+    try {
+      await request(app.getHttpServer())
+        .put('/institution')
+        .set('Authorization', `Bearer ${userToken}`)
+        .send({ name: 'E2E Institution' })
+        .expect(403);
+      await request(app.getHttpServer())
+        .put('/institution')
+        .set('Authorization', `Bearer ${adminToken}`)
+        .send({ name: 'E2E Institution', phone: '123' })
+        .expect(200);
+      await request(app.getHttpServer())
+        .get('/institution')
+        .set('Authorization', `Bearer ${userToken}`)
+        .expect(200)
+        .expect(({ body }) => {
+          expect(body.name).toBe('E2E Institution');
+        });
+    } finally {
+      if (original) {
+        await prisma.institution.update({
+          where: { id: 'default' },
+          data: {
+            name: original.name,
+            email: original.email,
+            phone: original.phone,
+            address: original.address,
+          },
+        });
+      } else {
+        await prisma.institution.deleteMany({ where: { id: 'default' } });
+      }
+    }
+  });
+
+  it('requires changing a temporary password before accessing protected data', async () => {
+    const token = await login(temporaryEmail);
+    const auth = `Bearer ${token}`;
+    await request(app.getHttpServer())
+      .get('/users/me')
+      .set('Authorization', auth)
+      .expect(200);
+    await request(app.getHttpServer())
+      .get('/residents')
+      .set('Authorization', auth)
+      .expect(403);
+    await request(app.getHttpServer())
+      .patch('/users/me/password')
+      .set('Authorization', auth)
+      .send({ currentPassword: password, newPassword: 'new-e2e-password-2' })
+      .expect(200);
+    await request(app.getHttpServer())
+      .get('/residents')
+      .set('Authorization', auth)
+      .expect(200);
   });
 
   it('logout revokes the token in PostgreSQL and the token stops working', async () => {
@@ -724,6 +860,36 @@ describe('API (e2e, PostgreSQL)', () => {
         })
         .expect(201);
 
+    it('rejects inverted partial updates without changing the prescription or its doses', async () => {
+      const created = await createPrescription();
+      const id = created.body.id as string;
+      const before = await prisma.prescription.findUniqueOrThrow({
+        where: { id },
+      });
+      const doses = await prisma.doseEvent.findMany({
+        where: { prescriptionId: id },
+        orderBy: { scheduledFor: 'asc' },
+      });
+      await request(app.getHttpServer())
+        .patch(`/prescriptions/${id}`)
+        .set('Authorization', `Bearer ${token}`)
+        .send({
+          endDate: new Date(
+            before.startDate.getTime() - 3 * 86400000,
+          ).toISOString(),
+        })
+        .expect(400);
+      expect(
+        await prisma.prescription.findUniqueOrThrow({ where: { id } }),
+      ).toEqual(before);
+      expect(
+        await prisma.doseEvent.findMany({
+          where: { prescriptionId: id },
+          orderBy: { scheduledFor: 'asc' },
+        }),
+      ).toEqual(doses);
+    });
+
     it('rolls back the prescription and pending doses when regeneration fails', async () => {
       const created = await createPrescription();
       const id = created.body.id as string;
@@ -884,6 +1050,59 @@ describe('API (e2e, PostgreSQL)', () => {
       }
     });
 
+    it('generates a batch concurrently without duplicating doses or restoring a paused schedule', async () => {
+      const marker = `batch-${suffix}`;
+      await prisma.prescription.createMany({
+        data: Array.from({ length: 200 }, (_, index) => ({
+          drug: `${marker}-${index}`,
+          residentId,
+          dose: '1mg',
+          frequency: '1x ao dia',
+          times: ['08:00'],
+          status: 'Ativa',
+        })),
+      });
+      const prescriptions = await prisma.prescription.findMany({
+        where: { residentId, drug: { startsWith: marker } },
+        select: { id: true },
+      });
+      const ids = prescriptions.map((item) => item.id);
+      const pausedId = ids[0];
+      const scheduler = app.get(DoseSchedulerService);
+      const today = zonedDateString(new Date());
+      try {
+        await Promise.all([
+          scheduler.generateForDate(today),
+          scheduler.generateForDate(today),
+          request(app.getHttpServer())
+            .patch(`/prescriptions/${pausedId}`)
+            .set('Authorization', `Bearer ${token}`)
+            .send({ status: 'Pausada' })
+            .expect(200),
+        ]);
+        expect(
+          await prisma.doseEvent.count({
+            where: { prescriptionId: pausedId, status: 'pending' },
+          }),
+        ).toBe(0);
+        const events = await prisma.doseEvent.findMany({
+          where: { prescriptionId: { in: ids } },
+          select: { prescriptionId: true, scheduledFor: true },
+        });
+        expect(events).toHaveLength(199);
+        expect(
+          new Set(
+            events.map(
+              (event) =>
+                `${event.prescriptionId}:${event.scheduledFor.toISOString()}`,
+            ),
+          ).size,
+        ).toBe(199);
+      } finally {
+        await prisma.prescription.deleteMany({ where: { id: { in: ids } } });
+      }
+    }, 60000);
+
     it('does not duplicate doses when concurrent instances generate the same schedule', async () => {
       const created = await createPrescription();
       const id = created.body.id as string;
@@ -899,5 +1118,34 @@ describe('API (e2e, PostgreSQL)', () => {
         await prisma.doseEvent.count({ where: { prescriptionId: id } }),
       ).toBe(1);
     });
+  });
+
+  it('updates only the authenticated user profile and audits the change', async () => {
+    const token = await login(userEmail);
+    const response = await request(app.getHttpServer())
+      .patch('/users/me')
+      .set('Authorization', `Bearer ${token}`)
+      .send({ name: '  Maria Silva  ', role: 'SUPER_ADMIN' })
+      .expect(200);
+    expect(response.body).toMatchObject({
+      email: userEmail,
+      role: 'USER',
+      profile: { name: 'Maria Silva', initials: 'MS' },
+    });
+    expect(response.body).not.toHaveProperty('password');
+    const fetched = await request(app.getHttpServer())
+      .get('/users/me')
+      .set('Authorization', `Bearer ${token}`)
+      .expect(200);
+    expect(fetched.body.profile.name).toBe('Maria Silva');
+    await request(app.getHttpServer())
+      .patch('/users/me')
+      .set('Authorization', `Bearer ${token}`)
+      .send({ name: '  ' })
+      .expect(400);
+    const audit = await prisma.auditLog.findFirst({
+      where: { actorEmail: userEmail, action: 'user.profile_update' },
+    });
+    expect(audit).not.toBeNull();
   });
 });

@@ -13,7 +13,7 @@ describe('AdminService', () => {
     const repo = {
       findByEmail: jest.fn().mockResolvedValue(existing),
       findById: jest.fn().mockResolvedValue(existing),
-      findMany: jest.fn().mockResolvedValue([user]),
+      findAdministrators: jest.fn().mockResolvedValue([user]),
       create: jest.fn().mockResolvedValue(user),
       update: jest.fn().mockResolvedValue(user),
       remove: jest.fn().mockResolvedValue(user),

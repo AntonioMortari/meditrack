@@ -1,9 +1,28 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
+import {
+  BadRequestException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
 import { PrescriptionsRepository } from './repositories/prescriptions.repository';
 import { paginated, resolvePage } from '../../shared/pagination/pagination';
 import { DoseSchedulerService } from '../doses/dose-scheduler.service';
 import { ListPrescriptionsQueryDto } from './dto/list-prescriptions-query.dto';
 import { PrismaService } from '../../infra/database/prisma.service';
+import { zonedDateString } from '../../shared/time';
+
+function validatePeriod(
+  start: Date | string,
+  end: Date | string | null | undefined,
+) {
+  if (
+    end &&
+    zonedDateString(new Date(end)) < zonedDateString(new Date(start))
+  ) {
+    throw new BadRequestException(
+      'A data de fim não pode ser anterior ao início.',
+    );
+  }
+}
 
 @Injectable()
 export class PrescriptionService {
@@ -45,6 +64,7 @@ export class PrescriptionService {
 
   // Every write re-syncs the prescription's scheduled doses (today and tomorrow).
   async create(data: any) {
+    validatePeriod(data.startDate ?? new Date(), data.endDate);
     return this.prisma.$transaction(async (tx) => {
       const created = await this.prescriptionsRepository.create(data, tx);
       await this.doseScheduler.syncPrescription(created.id, new Date(), tx, [
@@ -57,8 +77,16 @@ export class PrescriptionService {
   async update(id: string, data: any) {
     return this.prisma.$transaction(async (tx) => {
       const previous = await tx.$queryRaw<
-        Array<{ residentId: string }>
-      >`SELECT "residentId" FROM "Prescription" WHERE id = ${id} FOR UPDATE`;
+        Array<{ residentId: string; startDate: Date; endDate: Date | null }>
+      >`SELECT "residentId", "startDate", "endDate" FROM "Prescription" WHERE id = ${id} FOR UPDATE`;
+      if (!previous.length)
+        throw new NotFoundException('Prescription not found');
+      if (data.startDate !== undefined || data.endDate !== undefined) {
+        validatePeriod(
+          data.startDate ?? previous[0].startDate,
+          data.endDate === undefined ? previous[0].endDate : data.endDate,
+        );
+      }
       const updated = await this.prescriptionsRepository.update(id, data, tx);
       await this.doseScheduler.syncPrescription(
         id,

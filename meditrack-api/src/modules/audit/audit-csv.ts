@@ -17,7 +17,7 @@ const HEADER = [
 ];
 
 /** Cells starting with these are read as formulas by spreadsheets (CSV injection), so they get a leading quote. */
-const FORMULA_START = /^[=+\-@\t\r]/;
+const FORMULA_START = /^(?:[\t\r]|\s*[=+\-@])/;
 
 export function csvCell(value: string | null | undefined): string {
   let text = value ?? '';
