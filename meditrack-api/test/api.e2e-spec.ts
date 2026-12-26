@@ -16,6 +16,7 @@ describe('API (e2e, PostgreSQL)', () => {
   const suffix = `${Date.now()}`;
   const adminEmail = `e2e-admin-${suffix}@test.local`;
   const userEmail = `e2e-user-${suffix}@test.local`;
+  const superEmail = `e2e-admin-list-super-${suffix}@test.local`;
   const temporaryEmail = `e2e-temporary-${suffix}@test.local`;
   const password = 'e2e-password-1';
   const residentIds: string[] = [];
@@ -59,6 +60,9 @@ describe('API (e2e, PostgreSQL)', () => {
       },
     });
     await prisma.user.create({
+      data: { email: superEmail, password: hash, role: 'SUPER_ADMIN' },
+    });
+    await prisma.user.create({
       data: {
         email: temporaryEmail,
         password: hash,
@@ -72,20 +76,38 @@ describe('API (e2e, PostgreSQL)', () => {
     await prisma.auditLog.deleteMany({
       where: {
         OR: [
-          { actorEmail: { in: [adminEmail, userEmail, temporaryEmail] } },
+          {
+            actorEmail: {
+              in: [adminEmail, userEmail, superEmail, temporaryEmail],
+            },
+          },
           { actorEmail: { contains: `e2e-ghost-${suffix}` } },
         ],
       },
     });
     await prisma.resident.deleteMany({ where: { id: { in: residentIds } } });
     await prisma.user.deleteMany({
-      where: { email: { in: [adminEmail, userEmail, temporaryEmail] } },
+      where: {
+        email: { in: [adminEmail, userEmail, superEmail, temporaryEmail] },
+      },
     });
     await app.close();
   });
 
   it('rejects unauthenticated requests', async () => {
     await request(app.getHttpServer()).get('/residents').expect(401);
+  });
+
+  it('lists administrators without presenting ordinary users as admins', async () => {
+    const token = await login(superEmail);
+    const response = await request(app.getHttpServer())
+      .get('/admin')
+      .set('Authorization', `Bearer ${token}`)
+      .expect(200);
+    const emails = response.body.map((user: { email: string }) => user.email);
+    expect(emails).toContain(adminEmail);
+    expect(emails).toContain(superEmail);
+    expect(emails).not.toContain(userEmail);
   });
 
   it('shows the earliest actual pending dose in the resident list', async () => {
