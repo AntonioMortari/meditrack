@@ -7,6 +7,7 @@ import { PrescriptionsRepository } from './repositories/prescriptions.repository
 import { paginated, resolvePage } from '../../shared/pagination/pagination';
 import { DoseSchedulerService } from '../doses/dose-scheduler.service';
 import { ListPrescriptionsQueryDto } from './dto/list-prescriptions-query.dto';
+import { PrismaService } from '../../infra/database/prisma.service';
 import { zonedDateString } from '../../shared/time';
 
 function validatePeriod(
@@ -28,6 +29,7 @@ export class PrescriptionService {
   constructor(
     private prescriptionsRepository: PrescriptionsRepository,
     private doseScheduler: DoseSchedulerService,
+    private prisma: PrismaService,
   ) {}
 
   async findAll(query: ListPrescriptionsQueryDto = {}) {
@@ -63,28 +65,48 @@ export class PrescriptionService {
   // Every write re-syncs the prescription's scheduled doses (today and tomorrow).
   async create(data: any) {
     validatePeriod(data.startDate ?? new Date(), data.endDate);
-    const created = await this.prescriptionsRepository.create(data);
-    await this.doseScheduler.syncPrescription(created.id);
-    return created;
+    return this.prisma.$transaction(async (tx) => {
+      const created = await this.prescriptionsRepository.create(data, tx);
+      await this.doseScheduler.syncPrescription(created.id, new Date(), tx, [
+        created.residentId,
+      ]);
+      return created;
+    });
   }
 
   async update(id: string, data: any) {
-    if (data.startDate !== undefined || data.endDate !== undefined) {
-      const current = await this.prescriptionsRepository.findById(id);
-      if (!current) throw new NotFoundException('Prescription not found');
-      validatePeriod(
-        data.startDate ?? current.startDate,
-        data.endDate === undefined ? current.endDate : data.endDate,
+    return this.prisma.$transaction(async (tx) => {
+      const previous = await tx.$queryRaw<
+        Array<{ residentId: string; startDate: Date; endDate: Date | null }>
+      >`SELECT "residentId", "startDate", "endDate" FROM "Prescription" WHERE id = ${id} FOR UPDATE`;
+      if (!previous.length)
+        throw new NotFoundException('Prescription not found');
+      if (data.startDate !== undefined || data.endDate !== undefined) {
+        validatePeriod(
+          data.startDate ?? previous[0].startDate,
+          data.endDate === undefined ? previous[0].endDate : data.endDate,
+        );
+      }
+      const updated = await this.prescriptionsRepository.update(id, data, tx);
+      await this.doseScheduler.syncPrescription(
+        id,
+        new Date(),
+        tx,
+        [previous[0]?.residentId, updated.residentId].filter(
+          (value): value is string => !!value,
+        ),
       );
-    }
-    const updated = await this.prescriptionsRepository.update(id, data);
-    await this.doseScheduler.syncPrescription(id);
-    return updated;
+      return updated;
+    });
   }
 
   async remove(id: string) {
-    const removed = await this.prescriptionsRepository.remove(id);
-    await this.doseScheduler.syncPrescription(id);
-    return removed;
+    return this.prisma.$transaction(async (tx) => {
+      const removed = await this.prescriptionsRepository.remove(id, tx);
+      await this.doseScheduler.syncPrescription(id, new Date(), tx, [
+        removed.residentId,
+      ]);
+      return removed;
+    });
   }
 }

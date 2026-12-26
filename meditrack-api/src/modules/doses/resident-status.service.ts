@@ -1,4 +1,5 @@
 import { Injectable } from '@nestjs/common';
+import { Prisma } from '@prisma/client';
 import { PrismaService } from '../../infra/database/prisma.service';
 import { dayRange, zonedDateString } from '../../shared/time';
 import { DOSE_TOLERANCE_MIN } from './dose-rules';
@@ -12,11 +13,15 @@ import { DOSE_TOLERANCE_MIN } from './dose-rules';
 export class ResidentStatusService {
   constructor(private readonly prisma: PrismaService) {}
 
-  async refresh(residentId?: string, now = new Date()): Promise<void> {
+  async refresh(
+    residentId?: string,
+    now = new Date(),
+    tx: Prisma.TransactionClient = this.prisma,
+  ): Promise<void> {
     const todayStart = dayRange(zonedDateString(now)).start;
     const cutoff = new Date(now.getTime() - DOSE_TOLERANCE_MIN * 60_000);
 
-    const overdue = await this.prisma.doseEvent.groupBy({
+    const overdue = await tx.doseEvent.groupBy({
       by: ['residentId'],
       where: {
         status: 'pending',
@@ -26,14 +31,14 @@ export class ResidentStatusService {
     });
     const overdueIds = overdue.map((o) => o.residentId);
 
-    await this.prisma.resident.updateMany({
+    await tx.resident.updateMany({
       where: {
         id: { in: overdueIds },
         status: { in: ['Em dia', 'Programado'] },
       },
       data: { status: 'Atrasado' },
     });
-    await this.prisma.resident.updateMany({
+    await tx.resident.updateMany({
       where: {
         status: 'Atrasado',
         ...(residentId ? { id: residentId } : {}),
