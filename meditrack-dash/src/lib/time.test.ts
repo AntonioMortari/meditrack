@@ -6,12 +6,27 @@ import {
   formatDateLong,
   formatDayShort,
   formatTime,
+  isCalendarDate,
 } from "./time";
 
 describe("time helpers (America/Sao_Paulo)", () => {
   it("keeps form dates on the selected calendar day in São Paulo", () => {
     for (const day of ["2026-01-01", "2026-12-31", "2024-02-29"]) {
       expect(dateString(new Date(calendarDateToIso(day)))).toBe(day);
+    }
+  });
+  it("accepts real calendar dates and rejects impossible shared URL dates", () => {
+    expect(isCalendarDate("2024-02-29")).toBe(true);
+    for (const value of [
+      "2026-02-29",
+      "2026-13-01",
+      "2026-00-12",
+      "2026-04-31",
+      "2026-12-00",
+      "abcd",
+      "0000-01-01",
+    ]) {
+      expect(isCalendarDate(value)).toBe(false);
     }
   });
   it("uses the institution's calendar day, not the browser's or UTC", () => {

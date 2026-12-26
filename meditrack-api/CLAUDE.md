@@ -60,6 +60,7 @@ padrão Controller → Service → Repository (quando há acesso a dados mais el
 
 ### Usuários (`modules/users`)
 - `GET /users/me` — retorna o perfil do usuário autenticado (nome, iniciais, avatar, role).
+- `PATCH /users/me` — atualiza o nome do próprio usuário e recalcula as iniciais; a alteração é auditada.
 
 - `PATCH /users/me/password` — `{ currentPassword, newPassword }` (8 a 72 caracteres); confere a senha atual
   e limpa `mustChangePassword`. Limite próprio de 5 req/min.
