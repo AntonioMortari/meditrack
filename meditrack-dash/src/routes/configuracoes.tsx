@@ -1,9 +1,11 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useState } from "react";
+import { toast } from "sonner";
 import { AdminShell } from "@/components/AdminShell";
 import { requireAuth } from "@/lib/auth";
 import { ChangePasswordForm } from "@/components/ChangePasswordForm";
-import { useMe } from "@/lib/queries";
+import { InstitutionSettings } from "@/components/InstitutionSettings";
+import { useMe, useUpdateProfile } from "@/lib/queries";
 
 export const Route = createFileRoute("/configuracoes")({
   beforeLoad: requireAuth,
@@ -78,17 +80,35 @@ function ConfiguracoesPage() {
 
         <div className="space-y-6">
           {active === "conta" && <ContaSection />}
-          {active === "instituicao" && (
-            <Placeholder icon="apartment" title="Dados da instituição" />
-          )}
+          {active === "instituicao" && <InstitutionSettings />}
         </div>
       </div>
     </AdminShell>
   );
 }
 
-function ContaSection() {
+export function ContaSection() {
   const { user, isPending } = useMe();
+  const updateProfile = useUpdateProfile();
+  const [name, setName] = useState<string | null>(null);
+  const [error, setError] = useState("");
+  const currentName = user?.profile?.name ?? "";
+  const submitProfile = async (event: React.FormEvent) => {
+    event.preventDefault();
+    const value = (name ?? currentName).trim();
+    if (value.length < 2 || value.length > 100) {
+      setError("Informe um nome entre 2 e 100 caracteres.");
+      return;
+    }
+    try {
+      await updateProfile.mutateAsync(value);
+      setName(null);
+      setError("");
+      toast.success("Perfil atualizado com sucesso");
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Não foi possível atualizar o perfil.");
+    }
+  };
   const roleLabel = user
     ? { SUPER_ADMIN: "Super Admin", ADMIN: "Administrador", USER: "Usuário" }[user.role]
     : "";
@@ -109,12 +129,16 @@ function ContaSection() {
             </p>
           </div>
         </header>
-        <div className="p-6 grid grid-cols-1 md:grid-cols-2 gap-4">
+        <form onSubmit={submitProfile} className="p-6 grid grid-cols-1 md:grid-cols-2 gap-4">
           <Field label="Nome">
             <input
               className={inputClass}
-              readOnly
-              value={isPending ? "Carregando…" : (user?.profile?.name ?? "—")}
+              required
+              minLength={2}
+              maxLength={100}
+              disabled={isPending || !user || updateProfile.isPending || user.mustChangePassword}
+              value={name ?? currentName}
+              onChange={(event) => setName(event.target.value)}
             />
           </Field>
           <Field label="E-mail">
@@ -131,9 +155,40 @@ function ContaSection() {
               value={isPending ? "Carregando…" : roleLabel || "—"}
             />
           </Field>
-        </div>
+          {error && (
+            <p role="alert" className="text-sm text-destructive md:col-span-2">
+              {error}
+            </p>
+          )}
+          <div className="md:col-span-2 flex gap-3">
+            <button
+              type="submit"
+              disabled={
+                !user ||
+                user.mustChangePassword ||
+                updateProfile.isPending ||
+                (name ?? currentName).trim() === currentName
+              }
+              className="rounded-xl bg-primary px-4 py-2.5 text-sm font-semibold text-primary-foreground disabled:opacity-60"
+            >
+              {updateProfile.isPending ? "Salvando…" : "Salvar nome"}
+            </button>
+            {name !== null && (
+              <button
+                type="button"
+                onClick={() => {
+                  setName(null);
+                  setError("");
+                }}
+                className="rounded-xl border border-border px-4 py-2.5 text-sm font-semibold"
+              >
+                Cancelar
+              </button>
+            )}
+          </div>
+        </form>
         <p className="px-6 pb-6 text-xs text-muted-foreground">
-          Para alterar nome ou e-mail, peça a um administrador responsável.
+          Para alterar seu e-mail, peça a um administrador responsável.
         </p>
       </section>
 
@@ -156,19 +211,5 @@ function ContaSection() {
         </div>
       </section>
     </>
-  );
-}
-
-function Placeholder({ icon, title }: { icon: string; title: string }) {
-  return (
-    <section className="rounded-2xl border border-border bg-card p-10 text-center">
-      <div className="mx-auto h-14 w-14 rounded-2xl bg-muted text-muted-foreground flex items-center justify-center mb-4">
-        <span className="material-symbols-outlined" style={{ fontSize: 28 }}>
-          {icon}
-        </span>
-      </div>
-      <h2 className="text-base font-bold text-foreground">{title}</h2>
-      <p className="text-sm text-muted-foreground mt-1">Em breve: configurações desta seção.</p>
-    </section>
   );
 }
