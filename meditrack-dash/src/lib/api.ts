@@ -63,6 +63,8 @@ export const getMe = () => request<CurrentUser>("/users/me");
 export const getInstitution = () => request<Institution | null>("/institution");
 export const saveInstitution = (data: Institution) =>
   request<Institution>("/institution", { method: "PUT", body: data });
+export const updateMyProfile = (name: string) =>
+  request<CurrentUser>("/users/me", { method: "PATCH", body: { name } });
 
 // ---- Admins ----
 export const getAdmins = () => request<Admin[]>("/admin");

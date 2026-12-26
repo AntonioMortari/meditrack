@@ -16,6 +16,7 @@ describe('API (e2e, PostgreSQL)', () => {
   const suffix = `${Date.now()}`;
   const adminEmail = `e2e-admin-${suffix}@test.local`;
   const userEmail = `e2e-user-${suffix}@test.local`;
+  const temporaryEmail = `e2e-temporary-${suffix}@test.local`;
   const password = 'e2e-password-1';
   const residentIds: string[] = [];
 
@@ -57,20 +58,28 @@ describe('API (e2e, PostgreSQL)', () => {
         profile: { create: { name: 'E2E User', initials: 'EU' } },
       },
     });
+    await prisma.user.create({
+      data: {
+        email: temporaryEmail,
+        password: hash,
+        role: 'ADMIN',
+        mustChangePassword: true,
+      },
+    });
   });
 
   afterAll(async () => {
     await prisma.auditLog.deleteMany({
       where: {
         OR: [
-          { actorEmail: { in: [adminEmail, userEmail] } },
+          { actorEmail: { in: [adminEmail, userEmail, temporaryEmail] } },
           { actorEmail: { contains: `e2e-ghost-${suffix}` } },
         ],
       },
     });
     await prisma.resident.deleteMany({ where: { id: { in: residentIds } } });
     await prisma.user.deleteMany({
-      where: { email: { in: [adminEmail, userEmail] } },
+      where: { email: { in: [adminEmail, userEmail, temporaryEmail] } },
     });
     await app.close();
   });
@@ -118,6 +127,28 @@ describe('API (e2e, PostgreSQL)', () => {
         await prisma.institution.deleteMany({ where: { id: 'default' } });
       }
     }
+  });
+
+  it('requires changing a temporary password before accessing protected data', async () => {
+    const token = await login(temporaryEmail);
+    const auth = `Bearer ${token}`;
+    await request(app.getHttpServer())
+      .get('/users/me')
+      .set('Authorization', auth)
+      .expect(200);
+    await request(app.getHttpServer())
+      .get('/residents')
+      .set('Authorization', auth)
+      .expect(403);
+    await request(app.getHttpServer())
+      .patch('/users/me/password')
+      .set('Authorization', auth)
+      .send({ currentPassword: password, newPassword: 'new-e2e-password-2' })
+      .expect(200);
+    await request(app.getHttpServer())
+      .get('/residents')
+      .set('Authorization', auth)
+      .expect(200);
   });
 
   it('logout revokes the token in PostgreSQL and the token stops working', async () => {
@@ -734,5 +765,34 @@ describe('API (e2e, PostgreSQL)', () => {
       await audit(adminToken, { entity: 'Banana' }).expect(400);
       await audit(adminToken, { from: 'ontem' }).expect(400);
     });
+  });
+
+  it('updates only the authenticated user profile and audits the change', async () => {
+    const token = await login(userEmail);
+    const response = await request(app.getHttpServer())
+      .patch('/users/me')
+      .set('Authorization', `Bearer ${token}`)
+      .send({ name: '  Maria Silva  ', role: 'SUPER_ADMIN' })
+      .expect(200);
+    expect(response.body).toMatchObject({
+      email: userEmail,
+      role: 'USER',
+      profile: { name: 'Maria Silva', initials: 'MS' },
+    });
+    expect(response.body).not.toHaveProperty('password');
+    const fetched = await request(app.getHttpServer())
+      .get('/users/me')
+      .set('Authorization', `Bearer ${token}`)
+      .expect(200);
+    expect(fetched.body.profile.name).toBe('Maria Silva');
+    await request(app.getHttpServer())
+      .patch('/users/me')
+      .set('Authorization', `Bearer ${token}`)
+      .send({ name: '  ' })
+      .expect(400);
+    const audit = await prisma.auditLog.findFirst({
+      where: { actorEmail: userEmail, action: 'user.profile_update' },
+    });
+    expect(audit).not.toBeNull();
   });
 });
