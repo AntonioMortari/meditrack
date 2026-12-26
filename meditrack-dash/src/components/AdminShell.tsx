@@ -2,6 +2,7 @@ import { Link, useNavigate, useRouterState } from "@tanstack/react-router";
 import { useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState, type ReactNode } from "react";
 import { Logo } from "@/components/Logo";
+import { QuickNavigation } from "@/components/QuickNavigation";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -182,6 +183,13 @@ export function AdminShell({
               {subtitle && <p className="text-xs lg:text-sm text-muted-foreground">{subtitle}</p>}
             </div>
             <div className="ml-auto flex items-center gap-2">
+              <QuickNavigation
+                items={navItems.filter(
+                  (it) =>
+                    (!it.requires || can(it.requires)) &&
+                    (!mustChange || it.to === "/configuracoes"),
+                )}
+              />
               <DropdownMenu>
                 <DropdownMenuTrigger asChild>
                   <button
