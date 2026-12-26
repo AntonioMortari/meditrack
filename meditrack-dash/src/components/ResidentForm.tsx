@@ -7,7 +7,7 @@ export type ResidentStatus = "Em dia" | "Atrasado" | "Programado" | "Pausado";
 export type ResidentFormValues = {
   name: string;
   birthDate: string;
-  gender: "Feminino" | "Masculino" | "Outro";
+  gender: "" | "Feminino" | "Masculino" | "Outro";
   room: string;
   condition: string;
   allergies: string;
@@ -21,7 +21,7 @@ export type ResidentFormValues = {
 export const emptyResident: ResidentFormValues = {
   name: "",
   birthDate: "",
-  gender: "Feminino",
+  gender: "",
   room: "",
   condition: "",
   allergies: "",
@@ -118,9 +118,12 @@ export function ResidentForm({
           <Field label="Gênero" icon="wc">
             <FormSelect
               bare
-              value={values.gender}
-              onChange={(v) => set("gender", v as ResidentFormValues["gender"])}
+              value={values.gender || "not-informed"}
+              onChange={(v) =>
+                set("gender", v === "not-informed" ? "" : (v as ResidentFormValues["gender"]))
+              }
               options={[
+                { value: "not-informed", label: "Não informado" },
                 { value: "Feminino", label: "Feminino" },
                 { value: "Masculino", label: "Masculino" },
                 { value: "Outro", label: "Outro" },

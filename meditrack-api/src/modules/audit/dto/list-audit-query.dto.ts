@@ -9,6 +9,7 @@ export const AUDIT_ENTITIES = [
   'Admin',
   'Auth',
   'Audit',
+  'Institution',
 ] as const;
 
 export class ListAuditQueryDto extends PaginationQueryDto {

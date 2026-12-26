@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { PrismaService } from '../../../infra/database/prisma.service';
-import { Prisma, User } from '@prisma/client';
+import { Prisma, Role, User } from '@prisma/client';
 
 @Injectable()
 export class UsersRepository {
@@ -33,10 +33,11 @@ export class UsersRepository {
     return this.prisma.user.delete({ where: { id } });
   }
 
-  async findMany(): Promise<
+  async findAdministrators(): Promise<
     (User & { profile: Prisma.ProfileGetPayload<object> | null })[]
   > {
     return this.prisma.user.findMany({
+      where: { role: { in: [Role.ADMIN, Role.SUPER_ADMIN] } },
       include: { profile: true },
     });
   }

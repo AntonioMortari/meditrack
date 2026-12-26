@@ -17,16 +17,20 @@ export const Route = createFileRoute("/residentes/$id/edit")({
   component: EditResidentPage,
 });
 
-function EditResidentPage() {
+export function EditResidentPage() {
   const { id } = Route.useParams();
   const navigate = useNavigate();
   const [values, setValues] = useState<ResidentFormValues>(emptyResident);
-  const { data: resident, isPending: fetching, isError, error } = useResident(id);
+  const { data: resident, isPending: fetching, isError, error, refetch } = useResident(id);
   const { update } = useResidentMutations();
+  const [loadedId, setLoadedId] = useState<string | null>(null);
 
   // Load the server values once; keystrokes after that must not be overwritten by refetches.
   useEffect(() => {
-    if (resident) setValues(mapApiToResidentForm(resident));
+    if (resident) {
+      setValues(mapApiToResidentForm(resident));
+      setLoadedId(resident.id);
+    }
   }, [resident?.id]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const initials = initialsOf(values.name);
@@ -45,15 +49,24 @@ function EditResidentPage() {
   if (isError) {
     return (
       <AdminShell title="Residentes" subtitle="Edição de residente">
-        <p className="text-destructive">{error.message}</p>
+        <p role="alert" className="text-destructive">
+          Não foi possível carregar o residente: {error.message}.{" "}
+          <button type="button" className="underline font-semibold" onClick={() => refetch()}>
+            Tentar novamente
+          </button>
+        </p>
       </AdminShell>
     );
   }
 
-  if (fetching) {
+  if (fetching || !resident || loadedId !== id) {
     return (
       <AdminShell title="Residentes" subtitle="Edição de residente">
-        <div className="flex items-center justify-center p-20">
+        <div
+          role="status"
+          aria-label="Carregando residente"
+          className="flex items-center justify-center p-20"
+        >
           <span
             className="material-symbols-outlined animate-spin text-primary"
             style={{ fontSize: 40 }}
