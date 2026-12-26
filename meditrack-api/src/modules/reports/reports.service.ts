@@ -3,18 +3,14 @@ import { PrismaService } from '../../infra/database/prisma.service';
 import { isOverdue } from '../doses/dose-rules';
 import {
   APP_TIMEZONE,
+  addDays,
   dayRange,
+  weekdayOf,
   zonedDateString,
   zonedTimeToUtc,
 } from '../../shared/time';
 
 const DAY_LABELS = ['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb'];
-
-function startOfDay(d: Date): Date {
-  const x = new Date(d);
-  x.setHours(0, 0, 0, 0);
-  return x;
-}
 
 function rate(confirmed: number, programmed: number): number {
   if (programmed <= 0) return 0;
@@ -31,9 +27,9 @@ type SummaryFilters = {
 export class ReportsService {
   constructor(private prisma: PrismaService) {}
 
-  private periodToDays(period?: string): number {
+  private periodToDays(period: string | undefined, today: string): number {
     if (period === '30') return 30;
-    if (period === 'month') return new Date().getDate();
+    if (period === 'month') return Number(today.slice(8, 10));
     return 7;
   }
 
@@ -46,14 +42,15 @@ export class ReportsService {
   }
 
   private async computeSummary(filters: SummaryFilters) {
-    const days = this.periodToDays(filters.period);
     const now = new Date();
-    const periodStart = startOfDay(
-      new Date(now.getTime() - (days - 1) * 86400000),
-    );
+    const today = zonedDateString(now);
+    const days = this.periodToDays(filters.period, today);
+    const firstDay = addDays(today, -(days - 1));
+    const periodStart = zonedTimeToUtc(firstDay);
+    const periodEnd = dayRange(today).end;
 
     const where: any = {
-      scheduledFor: { gte: periodStart },
+      scheduledFor: { gte: periodStart, lt: periodEnd },
     };
     if (filters.residentId && filters.residentId !== 'all') {
       where.residentId = filters.residentId;
@@ -78,9 +75,7 @@ export class ReportsService {
     const programmed = due.length;
 
     // Previous period (same length) for delta
-    const prevStart = startOfDay(
-      new Date(periodStart.getTime() - days * 86400000),
-    );
+    const prevStart = zonedTimeToUtc(addDays(firstDay, -days));
     const prevWhere: any = {
       scheduledFor: { gte: prevStart, lt: periodStart },
       status: { not: 'pending' },
@@ -98,14 +93,14 @@ export class ReportsService {
 
     const dailyMap = new Map<
       string,
-      { confirmed: number; total: number; date: Date }
+      { confirmed: number; total: number; date: string }
     >();
     for (let i = 0; i < days; i++) {
-      const d = startOfDay(new Date(periodStart.getTime() + i * 86400000));
-      dailyMap.set(d.toISOString(), { confirmed: 0, total: 0, date: d });
+      const d = addDays(firstDay, i);
+      dailyMap.set(d, { confirmed: 0, total: 0, date: d });
     }
     for (const e of due) {
-      const key = startOfDay(new Date(e.scheduledFor)).toISOString();
+      const key = zonedDateString(new Date(e.scheduledFor));
       const bucket = dailyMap.get(key);
       if (bucket) {
         bucket.total++;
@@ -113,8 +108,8 @@ export class ReportsService {
       }
     }
     const dailyAdhesion = Array.from(dailyMap.values()).map((b) => ({
-      day: DAY_LABELS[b.date.getDay()],
-      date: b.date.toISOString().split('T')[0],
+      day: DAY_LABELS[weekdayOf(b.date)],
+      date: b.date,
       value: rate(b.confirmed, b.total),
     }));
 
@@ -256,7 +251,9 @@ export class ReportsService {
       });
       return {
         id: e.id,
+        residentId: e.residentId,
         status: s.status,
+        kind: overdue(e) ? 'overdue' : e.status,
         name: e.resident.name,
         initials: e.resident.initials,
         detail: `${e.prescription.drug} • Q. ${e.resident.room}`,
@@ -271,7 +268,14 @@ export class ReportsService {
       .slice(0, 5)
       .map((e) => ({
         id: e.id,
+        residentId: e.residentId,
         name: e.resident.name,
+        filter:
+          e.status === 'late'
+            ? 'done'
+            : e.status === 'skipped'
+              ? 'skipped'
+              : 'overdue',
         message:
           e.status === 'late'
             ? `Dose de ${e.prescription.drug} administrada com atraso (Q. ${e.resident.room})`

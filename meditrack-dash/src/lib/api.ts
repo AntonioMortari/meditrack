@@ -6,6 +6,7 @@ import type {
   Admin,
   AdminInput,
   CurrentUser,
+  Institution,
   DashboardSummary,
   Dose,
   DosesParams,
@@ -61,6 +62,11 @@ export const changePassword = (currentPassword: string, newPassword: string) =>
   });
 
 export const getMe = () => request<CurrentUser>("/users/me");
+export const getInstitution = () => request<Institution | null>("/institution");
+export const saveInstitution = (data: Institution) =>
+  request<Institution>("/institution", { method: "PUT", body: data });
+export const updateMyProfile = (name: string) =>
+  request<CurrentUser>("/users/me", { method: "PATCH", body: { name } });
 
 // ---- Admins ----
 export const getAdmins = () => request<Admin[]>("/admin");
@@ -120,11 +126,17 @@ export const reopenDose = (id: string) => request<Dose>(`/doses/${id}/reopen`, {
 export const getAudit = (params: AuditParams = {}) =>
   request<Paginated<AuditEntry>>("/audit", { query: params });
 
-export const exportAudit = (params: AuditParams = {}) =>
-  request<string>("/audit/export", {
+export const exportAudit = async (params: AuditParams = {}) => {
+  let truncated = false;
+  const csv = await request<string>("/audit/export", {
     query: { ...params, page: undefined, pageSize: undefined },
     responseType: "text",
+    onResponse: (response) => {
+      truncated = response.headers.get("X-Export-Truncated") === "true";
+    },
   });
+  return { csv, truncated };
+};
 
 // ---- Reports ----
 export const getReportsSummary = (params: {

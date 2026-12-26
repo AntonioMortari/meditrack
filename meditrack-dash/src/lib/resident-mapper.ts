@@ -21,7 +21,7 @@ export function mapResidentFormToApi(values: ResidentFormValues, initials: strin
     room: values.room.trim(),
     condition: nullIfBlank(values.condition),
     birthDate: values.birthDate || null,
-    gender: values.gender,
+    gender: values.gender || null,
     allergies: nullIfBlank(values.allergies),
     caregiver: nullIfBlank(values.caregiver),
     emergencyContact: nullIfBlank(values.emergencyContact),
@@ -37,7 +37,7 @@ export function mapApiToResidentForm(r: Resident): ResidentFormValues {
   return {
     name: r.name ?? "",
     birthDate: r.birthDate ? r.birthDate.slice(0, 10) : "",
-    gender: r.gender ?? "Feminino",
+    gender: r.gender ?? "",
     room: r.room ?? "",
     condition: r.condition ?? "",
     allergies: r.allergies ?? "",

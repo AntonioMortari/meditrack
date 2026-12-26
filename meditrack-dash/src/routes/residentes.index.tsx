@@ -357,7 +357,8 @@ function ResidentesPage() {
                 <AlertDialogDescription className="mt-1">
                   Tem certeza que deseja remover{" "}
                   <span className="font-semibold text-foreground">{toDelete?.name}</span>? Esta ação
-                  não pode ser desfeita e todo o histórico de medicação será arquivado.
+                  não pode ser desfeita. As prescrições e os registros de doses deste residente
+                  serão excluídos permanentemente.
                 </AlertDialogDescription>
               </div>
             </div>

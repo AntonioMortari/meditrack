@@ -91,6 +91,8 @@ describe("resident mapper", () => {
     } as Resident;
     const form = mapApiToResidentForm(legacy);
     expect(form.birthDate).toBe("");
+    expect(form.gender).toBe("");
+    expect(mapResidentFormToApi(form, "J").gender).toBeNull();
     expect(form.allergies).toBe("");
   });
 });
