@@ -71,6 +71,7 @@ padrão Controller → Service → Repository (quando há acesso a dados mais el
   pois antes todas nasciam com `changeme123`.
 
 ### Administradores (`modules/admin`) — somente `SUPER_ADMIN`
+- A API impede que o próprio usuário remova sua conta ou rebaixe seu papel; outro superadministrador pode fazer essas alterações.
 - `GET /admin`, `GET /admin/:id`, `POST /admin/register`, `PATCH /admin/:id`, `DELETE /admin/:id`
 - CRUD completo de contas administrativas (cria `User` com `Profile` associado).
 
