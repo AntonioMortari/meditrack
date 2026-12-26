@@ -59,6 +59,8 @@ export const changePassword = (currentPassword: string, newPassword: string) =>
   });
 
 export const getMe = () => request<CurrentUser>("/users/me");
+export const updateMyProfile = (name: string) =>
+  request<CurrentUser>("/users/me", { method: "PATCH", body: { name } });
 
 // ---- Admins ----
 export const getAdmins = () => request<Admin[]>("/admin");
