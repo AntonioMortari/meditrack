@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import { AdminShell } from "@/components/AdminShell";
 import { toast } from "sonner";
 import { AdminForm, type AdminFormValues } from "@/components/AdminForm";
+import { RequireAction } from "@/components/RequireAction";
 import { useAdmin, useAdminMutations } from "@/lib/queries";
 import { initialsOf } from "@/lib/resident-mapper";
 
@@ -16,7 +17,7 @@ export const Route = createFileRoute("/admins/$id/edit")({
   component: EditAdminPage,
 });
 
-function EditAdminPage() {
+export function EditAdminPage() {
   const { id } = Route.useParams();
   const navigate = useNavigate();
   const [values, setValues] = useState<AdminFormValues>({
@@ -25,9 +26,10 @@ function EditAdminPage() {
     role: "Admin",
     password: "",
   });
-  const { data: admin, error: loadError } = useAdmin(id);
+  const { data: admin, error: loadError, isPending, isError, refetch } = useAdmin(id);
   const { update } = useAdminMutations();
   const [error, setError] = useState("");
+  const [loadedId, setLoadedId] = useState<string | null>(null);
 
   // Load the server values once; later refetches must not overwrite what the user is typing.
   useEffect(() => {
@@ -38,6 +40,7 @@ function EditAdminPage() {
         role: admin.role === "SUPER_ADMIN" ? "Super Admin" : "Admin",
         password: "",
       });
+      setLoadedId(admin.id);
     }
   }, [admin?.id]); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -65,18 +68,41 @@ function EditAdminPage() {
   };
 
   return (
-    <AdminShell title="Painel Administrativo" subtitle="Controle de acessos e permissões">
-      {(error || loadError) && (
-        <p className="text-destructive mb-4">{error || loadError?.message}</p>
-      )}
-      <AdminForm
-        mode="edit"
-        values={values}
-        onChange={setValues}
-        onSubmit={handleSubmit}
-        initials={initials}
-      />
-      {update.isPending && <p className="mt-2 text-sm text-muted-foreground">Salvando...</p>}
-    </AdminShell>
+    <RequireAction action="admin:manage">
+      <AdminShell title="Painel Administrativo" subtitle="Controle de acessos e permissões">
+        {isError ? (
+          <div role="alert" className="text-destructive">
+            Não foi possível carregar o administrador: {loadError.message}.{" "}
+            <button type="button" onClick={() => refetch()} className="underline font-semibold">
+              Tentar novamente
+            </button>
+          </div>
+        ) : isPending || !admin || loadedId !== id ? (
+          <p role="status" className="text-sm text-muted-foreground">
+            Carregando administrador…
+          </p>
+        ) : admin.role === "USER" ? (
+          <p role="alert" className="text-destructive">
+            Esta conta não é de administrador e não pode ser editada nesta tela.
+          </p>
+        ) : (
+          <>
+            {error && (
+              <p role="alert" className="text-destructive mb-4">
+                {error}
+              </p>
+            )}
+            <AdminForm
+              mode="edit"
+              values={values}
+              onChange={setValues}
+              onSubmit={handleSubmit}
+              initials={initials}
+            />
+            {update.isPending && <p className="mt-2 text-sm text-muted-foreground">Salvando...</p>}
+          </>
+        )}
+      </AdminShell>
+    </RequireAction>
   );
 }

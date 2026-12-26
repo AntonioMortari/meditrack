@@ -33,17 +33,21 @@ export const Route = createFileRoute("/equipe/$id/edit")({
   component: EditProfessionalPage,
 });
 
-function EditProfessionalPage() {
+export function EditProfessionalPage() {
   const { id } = Route.useParams();
   const navigate = useNavigate();
   const [values, setValues] = useState<ProfessionalFormValues>(emptyProfessional);
   const [confirmOpen, setConfirmOpen] = useState(false);
-  const { data: professional, isPending: loading, isError, error } = useProfessional(id);
+  const { data: professional, isPending, isError, error, refetch } = useProfessional(id);
   const { update, remove } = useProfessionalMutations();
+  const [loadedId, setLoadedId] = useState<string | null>(null);
 
   // Load the server values once; later refetches must not overwrite what the user is typing.
   useEffect(() => {
-    if (professional) setValues(mapApiToProfessionalForm(professional));
+    if (professional) {
+      setValues(mapApiToProfessionalForm(professional));
+      setLoadedId(professional.id);
+    }
   }, [professional?.id]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const initials = initialsOf(values.name);
@@ -73,7 +77,22 @@ function EditProfessionalPage() {
   if (isError) {
     return (
       <AdminShell title="Editar profissional">
-        <p className="text-destructive">{error.message}</p>
+        <p role="alert" className="text-destructive">
+          Não foi possível carregar o profissional: {error.message}.{" "}
+          <button type="button" className="underline font-semibold" onClick={() => refetch()}>
+            Tentar novamente
+          </button>
+        </p>
+      </AdminShell>
+    );
+  }
+
+  if (isPending || !professional || loadedId !== id) {
+    return (
+      <AdminShell title="Editar profissional">
+        <p role="status" className="text-sm text-muted-foreground">
+          Carregando profissional…
+        </p>
       </AdminShell>
     );
   }

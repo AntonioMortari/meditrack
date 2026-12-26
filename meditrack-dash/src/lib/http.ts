@@ -73,6 +73,8 @@ type RequestOptions = {
   skipAuthRedirect?: boolean;
   /** "text" returns the raw body (CSV downloads). */
   responseType?: "json" | "text";
+  /** Inspect successful response headers without bypassing shared auth/error handling. */
+  onResponse?: (response: Response) => void;
 };
 
 export async function request<T>(path: string, opts: RequestOptions = {}): Promise<T> {
@@ -107,6 +109,7 @@ export async function request<T>(path: string, opts: RequestOptions = {}): Promi
     throw error;
   }
 
+  opts.onResponse?.(res);
   if (res.status === 204) return undefined as T;
   const text = await res.text();
   if (opts.responseType === "text") return text as T;
