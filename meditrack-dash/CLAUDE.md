@@ -60,8 +60,10 @@ Roteamento baseado em arquivos (TanStack Router), árvore gerada em `src/routeTr
 
 - `index.tsx` — **Login** (email/senha, validação client-side, chama `login()` da API).
 - `dashboard.tsx` — **Painel** com KPIs do dia (doses confirmadas/pendentes, residentes
-  atrasados, adesão do mês), lista de eventos recentes e alertas — consome
+  com ocorrências, adesão do mês), lista de eventos recentes e alertas — consome
   `GET /reports/dashboard`.
+  Doses administradas com atraso, não administradas e pendentes atrasadas têm rótulos distintos;
+  cada alerta abre o filtro correspondente na agenda.
 - `residentes.tsx` (layout) / `residentes.index.tsx` (listagem) / `residentes.new.tsx` (criar) /
   `residentes.$id.edit.tsx` (editar) — **CRUD de residentes**.
 - `medicamentos.tsx` — **CRUD de prescrições de medicamentos**, vinculando medicamento a

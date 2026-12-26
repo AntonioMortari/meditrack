@@ -141,8 +141,11 @@ padrão Controller → Service → Repository (quando há acesso a dados mais el
 
 ### Relatórios (`modules/reports`) — leitura, requer login
 - `GET /reports/dashboard` — KPIs do dia (doses confirmadas/programadas/pendentes hoje,
-  residentes atrasados, adesão do mês), lista de eventos recentes e alertas (doses atrasadas,
+  residentes com ocorrências, adesão do mês), lista de eventos recentes e alertas (doses atrasadas,
   puladas ou pendentes).
+  Os eventos também informam `kind` para distinguir atraso pendente de dose dada com atraso ou
+  não administrada; eventos e alertas incluem o residente e alertas indicam o filtro correspondente
+  na agenda (`done`, `skipped`, `overdue`).
 - `GET /reports/summary?period=7|30|month&residentId=&drug=` — taxa de adesão do período (com
   delta vs. período anterior), série diária de adesão, breakdown por residente (programadas,
   confirmadas, puladas, atrasadas, taxa), média de atraso em minutos. Toda a lógica de cálculo

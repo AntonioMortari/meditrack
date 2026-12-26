@@ -251,7 +251,9 @@ export class ReportsService {
       });
       return {
         id: e.id,
+        residentId: e.residentId,
         status: s.status,
+        kind: overdue(e) ? 'overdue' : e.status,
         name: e.resident.name,
         initials: e.resident.initials,
         detail: `${e.prescription.drug} • Q. ${e.resident.room}`,
@@ -266,7 +268,14 @@ export class ReportsService {
       .slice(0, 5)
       .map((e) => ({
         id: e.id,
+        residentId: e.residentId,
         name: e.resident.name,
+        filter:
+          e.status === 'late'
+            ? 'done'
+            : e.status === 'skipped'
+              ? 'skipped'
+              : 'overdue',
         message:
           e.status === 'late'
             ? `Dose de ${e.prescription.drug} administrada com atraso (Q. ${e.resident.room})`

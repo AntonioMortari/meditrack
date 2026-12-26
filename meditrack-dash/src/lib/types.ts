@@ -202,13 +202,22 @@ export type DashboardSummary = {
   };
   events: {
     id: string;
+    residentId?: string;
     status: string;
+    kind?: "confirmed" | "pending" | "overdue" | "late" | "skipped";
     name: string;
     initials: string;
     detail: string;
     time: string;
   }[];
-  alerts: { id: string; name: string; message: string; urgent: boolean }[];
+  alerts: {
+    id: string;
+    residentId?: string;
+    name: string;
+    message: string;
+    urgent: boolean;
+    filter?: "done" | "skipped" | "overdue";
+  }[];
 };
 
 // ---- Doses (agenda) ----
