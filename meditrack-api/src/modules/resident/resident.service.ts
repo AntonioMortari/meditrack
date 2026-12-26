@@ -13,9 +13,11 @@ import {
 import { isOverdue } from '../doses/dose-rules';
 
 export function ageFromBirthDate(birthDate: Date, now = new Date()): number {
-  let age = now.getFullYear() - birthDate.getFullYear();
-  const m = now.getMonth() - birthDate.getMonth();
-  if (m < 0 || (m === 0 && now.getDate() < birthDate.getDate())) age--;
+  // Birth dates are stored as UTC dates, while "today" is the institution's calendar day.
+  const [year, month, day] = zonedDateString(now).split('-').map(Number);
+  let age = year - birthDate.getUTCFullYear();
+  const m = month - (birthDate.getUTCMonth() + 1);
+  if (m < 0 || (m === 0 && day < birthDate.getUTCDate())) age--;
   return Math.max(0, age);
 }
 

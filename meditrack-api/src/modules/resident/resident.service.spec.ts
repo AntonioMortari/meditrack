@@ -7,6 +7,16 @@ describe('ageFromBirthDate', () => {
     expect(ageFromBirthDate(new Date('1950-06-10T00:00:00Z'), now)).toBe(76);
     expect(ageFromBirthDate(new Date('1950-06-11T12:00:00Z'), now)).toBe(75);
   });
+
+  it('uses the stored UTC birth date and the institution calendar around midnight', () => {
+    const birthday = new Date('1950-06-10T00:00:00Z');
+    expect(ageFromBirthDate(birthday, new Date('2026-06-10T02:59:59Z'))).toBe(
+      75,
+    );
+    expect(ageFromBirthDate(birthday, new Date('2026-06-10T03:00:00Z'))).toBe(
+      76,
+    );
+  });
 });
 
 describe('ResidentService', () => {

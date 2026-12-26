@@ -82,6 +82,8 @@ padrão Controller → Service → Repository (quando há acesso a dados mais el
 - `POST /residents`, `PUT /residents/:id`, `DELETE /residents/:id` — somente `ADMIN`/`SUPER_ADMIN`.
 - Modelo `Resident`: nome, iniciais, condição de saúde, quarto, idade, status (`Em dia`,
   `Atrasado`, `Programado`, `Pausado`), avatar. Relaciona com `Prescription` e `DoseEvent`.
+- A idade é calculada a partir da data de nascimento armazenada em UTC e do dia atual no fuso
+  da instituição, independentemente do fuso do processo da API.
 
 ### Prescrições (`modules/prescription`)
 - CRUD completo em `/prescriptions` (todas as operações exigem autenticação; sem restrição extra
