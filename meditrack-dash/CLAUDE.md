@@ -152,7 +152,7 @@ desatualizado.
   (20/página) de quem fez o quê, com filtros na URL (`entity`, `result=failed`, `from`, `to`, `q`, `page`).
 - `lib/audit.ts` traduz `action` em rótulo/ícone/tom (`auditMeta`) e `details` em frase (`auditDetail`), sem exibir valores.
   Ação nova na API precisa de entrada em `ACTIONS` (senão aparece a chave crua).
-- Botão "Exportar CSV": baixa via `fetch` com token (`exportAudit` + `downloadText`), respeitando os filtros ativos.
+- Botão "Exportar CSV": baixa via `fetch` com token (`exportAudit` + `downloadText`), respeitando os filtros ativos e avisa quando o limite de 10.000 registros truncar a exportação.
 - Nome do residente no registro vira link para o perfil (exceto exclusão).
 
 ## Senhas
