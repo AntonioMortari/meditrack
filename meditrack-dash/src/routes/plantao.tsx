@@ -18,7 +18,7 @@ import {
 import { requireAuth } from "@/lib/auth";
 import { groupByTime } from "@/lib/doses";
 import { useDoseMutations, useDoses, useMe, useResidentOptions } from "@/lib/queries";
-import { addDays, formatDateLong, todayString } from "@/lib/time";
+import { addDays, formatDateLong, isCalendarDate, todayString } from "@/lib/time";
 import type { Dose } from "@/lib/types";
 
 const FILTERS = ["all", "overdue", "pending", "done", "skipped"] as const;
@@ -29,7 +29,7 @@ type Search = { date?: string; filter?: Filter; residentId?: string };
 export const Route = createFileRoute("/plantao")({
   beforeLoad: requireAuth,
   validateSearch: (s: Record<string, unknown>): Search => ({
-    date: typeof s.date === "string" && /^\d{4}-\d{2}-\d{2}$/.test(s.date) ? s.date : undefined,
+    date: isCalendarDate(s.date) ? s.date : undefined,
     filter: FILTERS.includes(s.filter as Filter) ? (s.filter as Filter) : undefined,
     residentId: typeof s.residentId === "string" && s.residentId ? s.residentId : undefined,
   }),
