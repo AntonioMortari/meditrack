@@ -61,6 +61,7 @@ padrão Controller → Service → Repository (quando há acesso a dados mais el
 
 ### Usuários (`modules/users`)
 - `GET /users/me` — retorna o perfil do usuário autenticado (nome, iniciais, avatar, role).
+- `PATCH /users/me` — atualiza o nome do próprio usuário e recalcula as iniciais; a alteração é auditada.
 
 - `PATCH /users/me/password` — `{ currentPassword, newPassword }` (8 a 72 caracteres); confere a senha atual
   e limpa `mustChangePassword`. Limite próprio de 5 req/min.
@@ -82,6 +83,7 @@ padrão Controller → Service → Repository (quando há acesso a dados mais el
 ### Prescrições (`modules/prescription`)
 - CRUD completo em `/prescriptions` (todas as operações exigem autenticação; sem restrição extra
   de `@Roles` no controller atual).
+- Horários enviados devem seguir `HH:mm` válido (00:00–23:59); horários malformados são rejeitados na criação e atualização.
 - Modelo `Prescription`: medicamento (`drug`), ícone (`drugIcon`: pill/medication/vaccines),
   dose, frequência, horários (`times[]`), status (`Ativa`/`Pausada`/`Encerrada`), notas, período
   de vigência (`startDate`/`endDate`), vinculada a um `Resident`. Gera `DoseEvent`s.
@@ -142,6 +144,7 @@ padrão Controller → Service → Repository (quando há acesso a dados mais el
   confirmadas, puladas, atrasadas, taxa), média de atraso em minutos. Toda a lógica de cálculo
   vive em `reports.service.ts` (sem tabelas agregadas — calcula on-the-fly a partir de
   `DoseEvent`). Sem cache; `period` desconhecido vira 7 dias.
+- Os períodos e agrupamentos diários usam o calendário de `APP_TIMEZONE`, limitados ao fim do dia atual da instituição.
 
 ## Banco de dados (`prisma/schema.prisma`)
 
