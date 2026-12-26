@@ -16,9 +16,10 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 import { requireAuth } from "@/lib/auth";
-import { groupByTime } from "@/lib/doses";
+import { doseStatusMeta, groupByTime } from "@/lib/doses";
+import { exportTablePdf } from "@/lib/pdf";
 import { useDoseMutations, useDoses, useMe, useResidentOptions } from "@/lib/queries";
-import { addDays, formatDateLong, todayString } from "@/lib/time";
+import { addDays, formatDateLong, formatTime, isCalendarDate, todayString } from "@/lib/time";
 import type { Dose } from "@/lib/types";
 
 const FILTERS = ["all", "overdue", "pending", "done", "skipped"] as const;
@@ -29,7 +30,7 @@ type Search = { date?: string; filter?: Filter; residentId?: string };
 export const Route = createFileRoute("/plantao")({
   beforeLoad: requireAuth,
   validateSearch: (s: Record<string, unknown>): Search => ({
-    date: typeof s.date === "string" && /^\d{4}-\d{2}-\d{2}$/.test(s.date) ? s.date : undefined,
+    date: isCalendarDate(s.date) ? s.date : undefined,
     filter: FILTERS.includes(s.filter as Filter) ? (s.filter as Filter) : undefined,
     residentId: typeof s.residentId === "string" && s.residentId ? s.residentId : undefined,
   }),
@@ -97,13 +98,50 @@ function PlantaoPage() {
     try {
       await action;
       toast.success(success);
+      return true;
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "Não foi possível registrar a dose");
+      return false;
     }
   };
 
   const label = (d: Dose) => `${d.prescription.drug} para ${d.resident.name}`;
   const capitalized = formatDateLong(date).replace(/^./, (c) => c.toUpperCase());
+  const exportShift = () => {
+    if (!data || isFetching || isError || data.truncated || visible.length === 0) return;
+    exportTablePdf({
+      title: "Agenda de medicação",
+      subtitle: "Retrato da agenda no momento da exportação; confira alterações no sistema.",
+      filename: `meditrack-agenda-${date}.pdf`,
+      meta: [
+        { label: "Data", value: date },
+        {
+          label: "Residente",
+          value:
+            residentId === "all"
+              ? "Todos"
+              : (residents.find((r) => r.id === residentId)?.name ?? "Selecionado"),
+        },
+        { label: "Filtro", value: tabs.find((tab) => tab.key === filter)?.label ?? "Todas" },
+      ],
+      head: [
+        "Horário",
+        "Residente / quarto",
+        "Medicamento / dose",
+        "Alergias",
+        "Situação",
+        "Responsável / motivo",
+      ],
+      body: visible.map((dose) => [
+        formatTime(dose.scheduledFor),
+        `${dose.resident.name} / ${dose.resident.room}`,
+        `${dose.prescription.drug} / ${dose.prescription.dose}${dose.prescription.notes ? ` — ${dose.prescription.notes}` : ""}`,
+        dose.resident.allergies || "—",
+        doseStatusMeta(dose).label,
+        [dose.administeredBy?.name, dose.skipReason].filter(Boolean).join(" — ") || "—",
+      ]),
+    });
+  };
 
   return (
     <AdminShell
@@ -206,11 +244,24 @@ function PlantaoPage() {
             </button>
           );
         })}
+        <button
+          type="button"
+          onClick={exportShift}
+          disabled={isFetching || isError || !data || data.truncated || visible.length === 0}
+          className="ml-auto rounded-xl border border-input px-3 py-2 text-sm font-semibold hover:bg-accent disabled:opacity-50"
+        >
+          Exportar PDF
+        </button>
         {isFetching && !isPending && (
           <span className="ml-auto text-xs text-muted-foreground">Atualizando…</span>
         )}
       </div>
 
+      {data?.truncated && !isPending && !isError && (
+        <p role="status" className="text-sm text-warning-foreground">
+          Muitas doses neste dia: mostrando as primeiras 1000. Filtre por residente para exportar.
+        </p>
+      )}
       {isPending ? (
         <div className="flex items-center justify-center p-20">
           <span
@@ -241,11 +292,6 @@ function PlantaoPage() {
         </section>
       ) : (
         <div className="space-y-6">
-          {data?.truncated && (
-            <p className="text-sm text-warning-foreground">
-              Muitas doses neste dia: mostrando as primeiras 1000. Filtre por residente.
-            </p>
-          )}
           {groups.map((g) => (
             <section key={g.time} aria-label={`Doses das ${g.time}`}>
               <h2 className="mb-2 flex items-center gap-2 text-sm font-bold text-foreground">
@@ -285,8 +331,11 @@ function PlantaoPage() {
         onClose={() => setSkipping(null)}
         onSubmit={async (reason, note) => {
           if (!skipping) return;
-          await run(skip.mutateAsync({ id: skipping.id, reason, note }), "Registro salvo");
-          setSkipping(null);
+          const saved = await run(
+            skip.mutateAsync({ id: skipping.id, reason, note }),
+            "Registro salvo",
+          );
+          if (saved) setSkipping(null);
         }}
       />
 

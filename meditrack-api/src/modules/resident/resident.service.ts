@@ -4,6 +4,13 @@ import { paginated, resolvePage } from '../../shared/pagination/pagination';
 import { CreateResidentDto } from './dto/create-resident.dto';
 import { UpdateResidentDto } from './dto/update-resident.dto';
 import { ListResidentsQueryDto } from './dto/list-residents-query.dto';
+import {
+  addDays,
+  APP_TIMEZONE,
+  dayRange,
+  zonedDateString,
+} from '../../shared/time';
+import { isOverdue } from '../doses/dose-rules';
 
 export function ageFromBirthDate(birthDate: Date, now = new Date()): number {
   let age = now.getFullYear() - birthDate.getFullYear();
@@ -65,7 +72,15 @@ export class ResidentService {
       this.residentsRepository.countByStatus(),
     ]);
     const now = new Date();
-    const nowMinutes = now.getHours() * 60 + now.getMinutes();
+    const today = zonedDateString(now);
+    const tomorrow = addDays(today, 1);
+    const nextEvents = await this.residentsRepository.nextPending(
+      residents.map((r) => r.id),
+      dayRange(tomorrow).end,
+    );
+    const nextByResident = new Map(
+      nextEvents.map((event) => [event.residentId, event]),
+    );
 
     const items = residents.map((r) => {
       const active = r.prescriptions.filter((p) => p.status === 'Ativa');
@@ -77,30 +92,31 @@ export class ResidentService {
         ? Math.round((confirmed / due.length) * 100)
         : 0;
 
-      // Next dose: earliest upcoming time today among active prescriptions
-      const times = active
-        .flatMap((p) => p.times)
-        .map((t) => {
-          const [h, m] = t.split(':').map(Number);
-          return { label: t, minutes: h * 60 + (m || 0) };
-        })
-        .sort((a, b) => a.minutes - b.minutes);
-
-      let nextDose = 'Sem doses';
+      // Use actual pending events: weekly and as-needed prescriptions do not imply a daily dose.
+      const next = nextByResident.get(r.id);
+      let nextDose = 'Sem doses próximas';
       let nextDoseHint: 'late' | 'ok' | 'scheduled' = 'scheduled';
-      if (times.length) {
-        const upcoming = times.find((t) => t.minutes >= nowMinutes);
-        if (upcoming) {
-          nextDose = `Hoje, ${upcoming.label}`;
-          nextDoseHint = 'scheduled';
-        } else {
-          nextDose = `Amanhã, ${times[0].label}`;
+      if (next) {
+        const at = next.scheduledFor;
+        const time = new Intl.DateTimeFormat('pt-BR', {
+          timeZone: APP_TIMEZONE,
+          hour: '2-digit',
+          minute: '2-digit',
+        }).format(at);
+        const day = zonedDateString(at);
+        const dateLabel =
+          day < today ? `${day.slice(8, 10)}/${day.slice(5, 7)} ` : '';
+        if (isOverdue('pending', at, now)) {
+          nextDose = `Atrasada, ${dateLabel}${time}`;
+          nextDoseHint = 'late';
+        } else if (day === tomorrow) {
+          nextDose = `Amanhã, ${time}`;
           nextDoseHint = 'ok';
+        } else if (day < today) {
+          nextDose = `${dateLabel}${time}`;
+        } else {
+          nextDose = `Hoje, ${time}`;
         }
-      }
-      if (r.status === 'Atrasado') {
-        nextDose = times.length ? `Atrasada, ${times[0].label}` : nextDose;
-        nextDoseHint = 'late';
       }
 
       const { prescriptions, doseEvents, ...rest } = r;
