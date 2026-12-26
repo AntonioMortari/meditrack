@@ -32,6 +32,7 @@ import {
 import type { Prescription, PrescriptionInput, PrescriptionStatus } from "@/lib/types";
 import { exportTablePdf } from "@/lib/pdf";
 import { requireAuth } from "@/lib/auth";
+import { calendarDateToIso, todayString } from "@/lib/time";
 
 export const Route = createFileRoute("/medicamentos")({
   beforeLoad: requireAuth,
@@ -450,9 +451,7 @@ function PrescriptionModal({
   const [status, setStatus] = useState<Status>(initial?.status ?? "Ativa");
   const [times, setTimes] = useState<string[]>(initial?.times ?? ["08:00"]);
   const [newTime, setNewTime] = useState("");
-  const [startDate, setStartDate] = useState(
-    initial?.startDate?.split("T")[0] ?? new Date().toISOString().split("T")[0],
-  );
+  const [startDate, setStartDate] = useState(initial?.startDate?.split("T")[0] ?? todayString());
   const [endDate, setEndDate] = useState(initial?.endDate?.split("T")[0] ?? "");
   const [notes, setNotes] = useState(initial?.notes ?? "");
 
@@ -475,8 +474,8 @@ function PrescriptionModal({
       times,
       status,
       notes,
-      startDate: new Date(startDate).toISOString(),
-      endDate: endDate ? new Date(endDate).toISOString() : null,
+      startDate: calendarDateToIso(startDate),
+      endDate: endDate ? calendarDateToIso(endDate) : null,
     });
   };
 

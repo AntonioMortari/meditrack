@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   addDays,
+  calendarDateToIso,
   dateString,
   formatDateLong,
   formatDayShort,
@@ -9,6 +10,11 @@ import {
 } from "./time";
 
 describe("time helpers (America/Sao_Paulo)", () => {
+  it("keeps form dates on the selected calendar day in São Paulo", () => {
+    for (const day of ["2026-01-01", "2026-12-31", "2024-02-29"]) {
+      expect(dateString(new Date(calendarDateToIso(day)))).toBe(day);
+    }
+  });
   it("accepts real calendar dates and rejects impossible shared URL dates", () => {
     expect(isCalendarDate("2024-02-29")).toBe(true);
     for (const value of [
