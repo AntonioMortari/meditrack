@@ -102,7 +102,8 @@ export async function request<T>(path: string, opts: RequestOptions = {}): Promi
 
   if (!res.ok) {
     const error = await toApiError(res);
-    if (error.status === 401 && !opts.skipAuthRedirect) {
+    // A delayed response from an earlier session must not end a newer session.
+    if (error.status === 401 && !opts.skipAuthRedirect && getToken() === token) {
       logout();
       onUnauthorized?.();
     }

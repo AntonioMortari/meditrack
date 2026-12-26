@@ -78,13 +78,13 @@ export function AdminShell({
   }, [mustChange, pathname, navigate]);
 
   const handleLogout = async () => {
-    try {
-      await signOut();
-    } finally {
-      // Ending the local session must not depend on the network being available.
+    if (!(await signOut())) {
       queryClient.clear();
-      navigate({ to: "/" });
+      window.location.reload();
+      return;
     }
+    queryClient.clear();
+    navigate({ to: "/" });
   };
 
   const displayName = user?.profile?.name ?? "Carregando…";
