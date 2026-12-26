@@ -50,6 +50,7 @@ padrão Controller → Service → Repository (quando há acesso a dados mais el
   as marcadas com `@Public()`. `JwtStrategy` (`modules/auth/strategies/jwt.strategy.ts`) valida o
   token: confere a tabela `RevokedToken` e carrega o usuário do Postgres a cada request (sem hash de senha). `JWT_SECRET` é **obrigatório** (a API não sobe sem ele).
   `User.lastAccess` é gravado por `LastAccessService` no máximo 1x/min por usuário.
+- Contas com senha temporária só acessam `GET /users/me`, troca de senha e logout até alterarem a senha; as demais rotas protegidas retornam 403.
 - `RolesGuard` + decorator `@Roles(...)` (`shared/guards/roles.guard.ts`,
   `shared/decorators/roles.decorator.ts`) restringem endpoints por papel.
 
@@ -60,6 +61,7 @@ padrão Controller → Service → Repository (quando há acesso a dados mais el
 
 ### Usuários (`modules/users`)
 - `GET /users/me` — retorna o perfil do usuário autenticado (nome, iniciais, avatar, role).
+- `PATCH /users/me` — atualiza o nome do próprio usuário e recalcula as iniciais; a alteração é auditada.
 
 - `PATCH /users/me/password` — `{ currentPassword, newPassword }` (8 a 72 caracteres); confere a senha atual
   e limpa `mustChangePassword`. Limite próprio de 5 req/min.
@@ -81,6 +83,7 @@ padrão Controller → Service → Repository (quando há acesso a dados mais el
 ### Prescrições (`modules/prescription`)
 - CRUD completo em `/prescriptions` (todas as operações exigem autenticação; sem restrição extra
   de `@Roles` no controller atual).
+- Horários enviados devem seguir `HH:mm` válido (00:00–23:59); horários malformados são rejeitados na criação e atualização.
 - Modelo `Prescription`: medicamento (`drug`), ícone (`drugIcon`: pill/medication/vaccines),
   dose, frequência, horários (`times[]`), status (`Ativa`/`Pausada`/`Encerrada`), notas, período
   de vigência (`startDate`/`endDate`), vinculada a um `Resident`. Gera `DoseEvent`s.
@@ -141,8 +144,11 @@ padrão Controller → Service → Repository (quando há acesso a dados mais el
   confirmadas, puladas, atrasadas, taxa), média de atraso em minutos. Toda a lógica de cálculo
   vive em `reports.service.ts` (sem tabelas agregadas — calcula on-the-fly a partir de
   `DoseEvent`). Sem cache; `period` desconhecido vira 7 dias.
+- Os períodos e agrupamentos diários usam o calendário de `APP_TIMEZONE`, limitados ao fim do dia atual da instituição.
 
 ## Banco de dados (`prisma/schema.prisma`)
+
+- `Institution`: dados de contato da instituição, registro único. `GET /institution` requer login; `PUT /institution` exige ADMIN ou SUPER_ADMIN e gera auditoria.
 
 - `AuditLog`: trilha de auditoria (ver seção Auditoria).
 Entidades: `User` (1:1 `Profile`), `Resident` (1:N `Prescription`, 1:N `DoseEvent`),
