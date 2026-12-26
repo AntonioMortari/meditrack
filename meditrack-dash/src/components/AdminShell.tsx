@@ -2,6 +2,15 @@ import { Link, useNavigate, useRouterState } from "@tanstack/react-router";
 import { useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState, type ReactNode } from "react";
 import { Logo } from "@/components/Logo";
+import { QuickNavigation } from "@/components/QuickNavigation";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import { signOut } from "@/lib/api";
 import { useMe } from "@/lib/queries";
 import type { Action } from "@/lib/permissions";
@@ -69,7 +78,11 @@ export function AdminShell({
   }, [mustChange, pathname, navigate]);
 
   const handleLogout = async () => {
-    await signOut();
+    if (!(await signOut())) {
+      queryClient.clear();
+      window.location.reload();
+      return;
+    }
     queryClient.clear();
     navigate({ to: "/" });
   };
@@ -142,9 +155,11 @@ export function AdminShell({
       </aside>
 
       {open && (
-        <div
+        <button
+          type="button"
           onClick={() => setOpen(false)}
-          className="lg:hidden fixed inset-0 z-30 bg-foreground/30 backdrop-blur-sm"
+          aria-label="Fechar menu de navegação"
+          className="lg:hidden fixed inset-0 z-30 w-full cursor-default bg-foreground/30 backdrop-blur-sm"
         />
       )}
 
@@ -152,7 +167,9 @@ export function AdminShell({
         <header className="sticky top-0 z-20 bg-background/85 backdrop-blur border-b border-border">
           <div className="flex items-center gap-3 px-5 lg:px-8 py-4">
             <button
+              type="button"
               onClick={() => setOpen(true)}
+              aria-label="Abrir menu de navegação"
               className="lg:hidden -ml-1 rounded-lg p-1.5 hover:bg-accent"
             >
               <span className="material-symbols-outlined" style={{ fontSize: 22 }}>
@@ -166,9 +183,54 @@ export function AdminShell({
               {subtitle && <p className="text-xs lg:text-sm text-muted-foreground">{subtitle}</p>}
             </div>
             <div className="ml-auto flex items-center gap-2">
-              <div className="hidden sm:flex h-9 w-9 rounded-full bg-gradient-to-br from-primary to-info items-center justify-center text-primary-foreground font-bold text-xs">
-                {displayInitials}
-              </div>
+              <QuickNavigation
+                items={navItems.filter(
+                  (it) =>
+                    (!it.requires || can(it.requires)) &&
+                    (!mustChange || it.to === "/configuracoes"),
+                )}
+              />
+              <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                  <button
+                    type="button"
+                    aria-label="Abrir menu da conta"
+                    className="flex h-9 items-center gap-2 rounded-full pr-1 text-left outline-none transition hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring"
+                  >
+                    <span className="flex h-9 w-9 items-center justify-center rounded-full bg-gradient-to-br from-primary to-info text-xs font-bold text-primary-foreground">
+                      {displayInitials}
+                    </span>
+                    <span className="hidden max-w-36 truncate text-sm font-semibold text-foreground md:block">
+                      {displayName}
+                    </span>
+                    <span
+                      className="material-symbols-outlined hidden text-muted-foreground md:block"
+                      style={{ fontSize: 18 }}
+                    >
+                      expand_more
+                    </span>
+                  </button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="end" className="w-60">
+                  <DropdownMenuLabel className="font-normal">
+                    <p className="truncate text-sm font-semibold text-foreground">{displayName}</p>
+                    <p className="truncate text-xs text-muted-foreground">{displayRole}</p>
+                  </DropdownMenuLabel>
+                  <DropdownMenuSeparator />
+                  <DropdownMenuItem onSelect={() => navigate({ to: "/configuracoes" })}>
+                    <span className="material-symbols-outlined">settings</span>
+                    Configurações
+                  </DropdownMenuItem>
+                  <DropdownMenuSeparator />
+                  <DropdownMenuItem
+                    className="text-destructive focus:text-destructive"
+                    onSelect={() => void handleLogout()}
+                  >
+                    <span className="material-symbols-outlined">logout</span>
+                    Sair
+                  </DropdownMenuItem>
+                </DropdownMenuContent>
+              </DropdownMenu>
             </div>
           </div>
         </header>

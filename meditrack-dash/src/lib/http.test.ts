@@ -52,6 +52,27 @@ describe("request", () => {
     expect(getToken()).toBeNull();
   });
 
+  it("does not clear a newer session when an older request returns 401", async () => {
+    let resolveResponse!: (response: Response) => void;
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(
+        () =>
+          new Promise<Response>((resolve) => {
+            resolveResponse = resolve;
+          }),
+      ),
+    );
+    const handler = vi.fn();
+    setUnauthorizedHandler(handler);
+    const oldRequest = request("/residents");
+    setToken("new-session");
+    resolveResponse(new Response(JSON.stringify({ message: "Unauthorized" }), { status: 401 }));
+    await expect(oldRequest).rejects.toMatchObject({ status: 401 });
+    expect(getToken()).toBe("new-session");
+    expect(handler).not.toHaveBeenCalled();
+  });
+
   it("does not run the session-expired flow when skipAuthRedirect is set (login)", async () => {
     mockFetch(401, { message: "Invalid credentials" });
     const handler = vi.fn();

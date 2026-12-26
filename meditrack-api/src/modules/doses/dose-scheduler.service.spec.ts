@@ -20,7 +20,11 @@ function setup(prescriptions: any[]) {
       deleteMany: jest.fn().mockResolvedValue({ count: 0 }),
       updateMany: jest.fn().mockResolvedValue({ count: 0 }),
     },
+    $queryRaw: jest.fn().mockResolvedValue([]),
   } as any;
+  prisma.$transaction = jest.fn((fn: (tx: any) => Promise<unknown>) =>
+    fn(prisma),
+  );
   const residentStatus = {
     refresh: jest.fn().mockResolvedValue(undefined),
   } as any;
@@ -60,6 +64,24 @@ describe('DoseSchedulerService', () => {
     expect(prisma.doseEvent.createMany).not.toHaveBeenCalled();
   });
 
+  it('continues generating other prescriptions if one transaction fails', async () => {
+    const { service, prisma } = setup([
+      prescription(),
+      prescription({ id: 'p2' }),
+    ]);
+    prisma.$transaction.mockRejectedValueOnce(new Error('lock timeout'));
+    expect(await service.generateForDate('2026-11-29')).toBeGreaterThan(0);
+    expect(prisma.$transaction).toHaveBeenCalledTimes(2);
+  });
+
+  it('propagates a targeted generation failure', async () => {
+    const { service, prisma } = setup([prescription()]);
+    prisma.$transaction.mockRejectedValueOnce(new Error('lock timeout'));
+    await expect(service.generateForDate('2026-11-29', 'p1')).rejects.toThrow(
+      'lock timeout',
+    );
+  });
+
   it('tick generates today and tomorrow, then refreshes resident status', async () => {
     const { service, prisma, residentStatus } = setup([
       prescription({ times: ['08:00'] }),
@@ -86,6 +108,16 @@ describe('DoseSchedulerService', () => {
       },
     });
     expect(prisma.doseEvent.createMany).toHaveBeenCalledTimes(2);
+  });
+
+  it('refreshes each affected resident once in stable order', async () => {
+    const { service, prisma, residentStatus } = setup([prescription()]);
+    const now = new Date('2026-11-29T15:00:00Z');
+    await service.syncPrescription('p1', now, prisma, ['r2', 'r1', 'r2']);
+    expect(residentStatus.refresh.mock.calls).toEqual([
+      ['r1', now, prisma],
+      ['r2', now, prisma],
+    ]);
   });
 
   it('a failing tick is logged, not thrown (never crashes the API)', async () => {

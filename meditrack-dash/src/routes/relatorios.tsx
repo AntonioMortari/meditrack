@@ -6,6 +6,9 @@ import { FormSelect } from "@/components/FormSelect";
 import { useDrugs, useReports, useResidentOptions } from "@/lib/queries";
 import { exportTablePdf } from "@/lib/pdf";
 import { requireAuth } from "@/lib/auth";
+import { downloadText } from "@/lib/audit";
+import { reportCsv } from "@/lib/report-csv";
+import { todayString } from "@/lib/time";
 
 export const Route = createFileRoute("/relatorios")({
   beforeLoad: requireAuth,
@@ -71,7 +74,7 @@ function rateBarClass(rate: number) {
 
 const DEFAULT_PERIOD = "7";
 
-function RelatoriosPage() {
+export function RelatoriosPage() {
   const [period, setPeriod] = useState(DEFAULT_PERIOD);
   const [residentId, setResidentId] = useState("all");
   const [drug, setDrug] = useState("all");
@@ -98,6 +101,28 @@ function RelatoriosPage() {
     setDrug("all");
   };
 
+  const exportCsv = () => {
+    if (!data || isError || loading || data.residents.length === 0) {
+      toast.error("Não há dados para exportar");
+      return;
+    }
+    const periodLabel =
+      period === "30" ? "Últimos 30 dias" : period === "month" ? "Este mês" : "Últimos 7 dias";
+    const resident =
+      residentId === "all"
+        ? "Todos"
+        : (residentOptions.find((r) => r.id === residentId)?.name ?? "Selecionado");
+    downloadText(
+      `meditrack-adesao-${todayString()}.csv`,
+      reportCsv(data.residents, {
+        period: periodLabel,
+        resident,
+        drug: drug === "all" ? "Todos" : drug,
+      }),
+    );
+    toast.success("CSV gerado com sucesso");
+  };
+
   const handleExport = () => {
     if (!data || data.residents.length === 0) {
       toast.error("Não há dados para exportar");
@@ -111,18 +136,26 @@ function RelatoriosPage() {
         : (residentOptions.find((r) => r.id === residentId)?.name ?? "—");
     exportTablePdf({
       title: "Relatório de Adesão",
-      subtitle: "Análise de aderência aos tratamentos prescritos",
+      subtitle: "Adesão no horário: doses no prazo / doses finalizadas; pendentes não entram.",
       filename: `meditrack-relatorio-adesao-${new Date().toISOString().split("T")[0]}.pdf`,
       meta: [
         { label: "Período", value: periodLabel },
         { label: "Residente", value: residentLabel },
         { label: "Medicamento", value: drug === "all" ? "Todos" : drug },
-        { label: "Taxa de adesão", value: `${data.kpis.adherenceRate}%` },
-        { label: "Confirmadas", value: String(data.kpis.confirmed) },
-        { label: "Puladas", value: String(data.kpis.skipped) },
+        { label: "Adesão no horário", value: `${data.kpis.adherenceRate}%` },
+        { label: "No prazo", value: String(data.kpis.confirmed) },
+        { label: "Não administradas", value: String(data.kpis.skipped) },
         { label: "Com atraso", value: String(data.kpis.late) },
       ],
-      head: ["Residente", "Quarto", "Programadas", "Confirmadas", "Puladas", "Atraso", "Taxa (%)"],
+      head: [
+        "Residente",
+        "Quarto",
+        "Finalizadas",
+        "No prazo",
+        "Não administradas",
+        "Atraso",
+        "Taxa (%)",
+      ],
       body: data.residents.map((r) => [
         r.name,
         r.room,
@@ -137,9 +170,12 @@ function RelatoriosPage() {
   };
 
   const kpis = data?.kpis;
-  const daily = data?.dailyAdhesion ?? [];
+  const hasFinalized = (kpis?.programmed ?? 0) > 0;
+  const hasPrevious = (kpis?.previousProgrammed ?? 0) > 0;
+  const daily = hasFinalized ? (data?.dailyAdhesion ?? []) : [];
   const residents = data?.residents ?? [];
-  const maxDaily = Math.max(1, ...daily.map((d) => d.value));
+  const hasDailySamples = daily.every((d) => typeof d.total === "number");
+  const maxDaily = Math.max(1, ...daily.filter((d) => (d.total ?? 0) > 0).map((d) => d.value));
   const periodLabel = period === "30" ? "30 dias" : period === "month" ? "este mês" : "7 dias";
 
   return (
@@ -213,6 +249,17 @@ function RelatoriosPage() {
             </span>
             Exportar PDF
           </button>
+          <button
+            type="button"
+            onClick={exportCsv}
+            disabled={loading || isError || !data || data.residents.length === 0}
+            className="inline-flex items-center gap-2 rounded-xl border border-border bg-background px-4 py-2 text-sm font-semibold hover:bg-muted disabled:opacity-50"
+          >
+            <span className="material-symbols-outlined" style={{ fontSize: 18 }}>
+              download
+            </span>
+            Exportar CSV
+          </button>
         </div>
       </section>
 
@@ -242,28 +289,46 @@ function RelatoriosPage() {
         <>
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
             <KpiCard
-              label="Taxa de adesão"
+              label="Adesão no horário"
               icon="percent"
               tone="success"
-              value={`${kpis?.adherenceRate ?? 0}%`}
-              hint={`${(kpis?.adherenceDelta ?? 0) >= 0 ? "+" : ""}${kpis?.adherenceDelta ?? 0}% vs. período anterior`}
-              hintIcon={(kpis?.adherenceDelta ?? 0) >= 0 ? "arrow_upward" : "arrow_downward"}
-              hintTone={(kpis?.adherenceDelta ?? 0) >= 0 ? "success" : "danger"}
+              value={hasFinalized ? `${kpis?.adherenceRate ?? 0}%` : "—"}
+              hint={
+                hasFinalized && hasPrevious
+                  ? `${(kpis?.adherenceDelta ?? 0) >= 0 ? "+" : ""}${kpis?.adherenceDelta ?? 0} p.p. vs. período anterior`
+                  : hasFinalized
+                    ? "Sem dados de comparação"
+                    : "Sem doses finalizadas no período"
+              }
+              hintIcon={
+                hasFinalized && hasPrevious
+                  ? (kpis?.adherenceDelta ?? 0) >= 0
+                    ? "arrow_upward"
+                    : "arrow_downward"
+                  : undefined
+              }
+              hintTone={
+                hasFinalized && hasPrevious
+                  ? (kpis?.adherenceDelta ?? 0) >= 0
+                    ? "success"
+                    : "danger"
+                  : "muted"
+              }
             />
             <KpiCard
-              label="Doses confirmadas"
+              label="Doses no prazo"
               icon="check_circle"
               tone="primary"
               value={String(kpis?.confirmed ?? 0)}
-              hint={`/ ${kpis?.programmed ?? 0} programadas`}
+              hint={`/ ${kpis?.programmed ?? 0} finalizadas`}
               hintTone="muted"
             />
             <KpiCard
-              label="Doses puladas"
+              label="Não administradas"
               icon="cancel"
               tone="danger"
               value={String(kpis?.skipped ?? 0)}
-              hint="Não confirmadas"
+              hint="Inclui doses sem registro"
               hintIcon="warning"
               hintTone="warning"
             />
@@ -277,11 +342,17 @@ function RelatoriosPage() {
             />
           </div>
 
+          <p className="text-sm text-muted-foreground">
+            A taxa considera doses confirmadas até 30 minutos após o horário, divididas pelas doses
+            finalizadas (no prazo, administradas com atraso ou não administradas). Doses pendentes
+            ficam fora do cálculo.
+          </p>
+
           <section className="rounded-2xl border border-border bg-card overflow-hidden">
             <header className="px-6 py-5 border-b border-border">
               <h2 className="text-base font-bold text-foreground">Adesão Diária ({periodLabel})</h2>
               <p className="text-xs text-muted-foreground">
-                Percentual de doses confirmadas por dia
+                Percentual de doses finalizadas confirmadas no prazo por dia
               </p>
             </header>
             <div className="p-6">
@@ -289,29 +360,44 @@ function RelatoriosPage() {
                 <p className="text-center text-sm text-muted-foreground py-10">
                   Sem dados no período.
                 </p>
+              ) : !hasDailySamples ? (
+                <p className="text-center text-sm text-muted-foreground py-10">
+                  Detalhamento diário indisponível nesta versão da API.
+                </p>
               ) : (
                 <div
                   className="grid gap-2 items-end h-56"
                   style={{ gridTemplateColumns: `repeat(${daily.length}, minmax(0, 1fr))` }}
                 >
                   {daily.map((d, i) => {
-                    const heightPct = (d.value / maxDaily) * 100;
+                    const hasData = (d.total ?? 0) > 0;
+                    const heightPct = hasData ? (d.value / maxDaily) * 100 : 0;
                     const tone = rateBarClass(d.value);
                     return (
                       <div
                         key={`${d.date}-${i}`}
                         className="flex flex-col items-center gap-2 h-full"
+                        role="img"
+                        aria-label={
+                          hasData
+                            ? `${d.date}: ${d.value}% em ${d.total} ${d.total === 1 ? "dose finalizada" : "doses finalizadas"}`
+                            : `${d.date}: sem doses finalizadas`
+                        }
                       >
                         <div className="flex-1 w-full flex items-end">
                           <div
                             className={`w-full rounded-t-lg ${tone} transition-all`}
                             style={{ height: `${heightPct}%` }}
-                            title={`${d.date}: ${d.value}%`}
+                            title={
+                              hasData
+                                ? `${d.date}: ${d.value}%`
+                                : `${d.date}: sem doses finalizadas`
+                            }
                           />
                         </div>
-                        {daily.length <= 10 && (
+                        {(daily.length <= 10 || !hasData) && (
                           <span className="text-xs font-bold text-foreground tabular-nums">
-                            {d.value}%
+                            {hasData ? `${d.value}%` : "—"}
                           </span>
                         )}
                         <span className="text-[10px] font-semibold text-muted-foreground">
@@ -353,12 +439,12 @@ function RelatoriosPage() {
                   <tr>
                     <th className="text-left font-semibold px-6 py-3">Residente</th>
                     <th className="text-left font-semibold px-3 py-3">Quarto</th>
-                    <th className="text-right font-semibold px-3 py-3">Prog.</th>
-                    <th className="text-right font-semibold px-3 py-3">Conf.</th>
-                    <th className="text-right font-semibold px-3 py-3">Puladas</th>
+                    <th className="text-right font-semibold px-3 py-3">Finalizadas</th>
+                    <th className="text-right font-semibold px-3 py-3">No prazo</th>
+                    <th className="text-right font-semibold px-3 py-3">Não administradas</th>
                     <th className="text-right font-semibold px-3 py-3">Atraso</th>
                     <th className="text-left font-semibold px-6 py-3 min-w-[220px]">
-                      Taxa de adesão
+                      Adesão no horário
                     </th>
                   </tr>
                 </thead>
