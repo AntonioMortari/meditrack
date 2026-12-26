@@ -24,6 +24,7 @@ describe('ResidentService', () => {
       findPageWithStats: jest.fn().mockResolvedValue([row]),
       count: jest.fn().mockResolvedValue(1),
       countByStatus: jest.fn().mockResolvedValue({ 'Em dia': 1, Atrasado: 2 }),
+      nextPending: jest.fn().mockResolvedValue([]),
       options: jest.fn().mockResolvedValue([{ id: 'r1', name: 'Ana' }]),
       findById: jest
         .fn()
@@ -60,6 +61,32 @@ describe('ResidentService', () => {
     await expect(service.findOne('x')).rejects.toBeInstanceOf(
       NotFoundException,
     );
+  });
+
+  it('shows only actual pending dose events, not times implied by prescriptions', async () => {
+    jest.useFakeTimers().setSystemTime(new Date('2026-11-29T15:00:00Z'));
+    try {
+      const { service, repo } = setup();
+      expect((await service.findAll()).items[0].nextDose).toBe(
+        'Sem doses próximas',
+      );
+      repo.nextPending.mockResolvedValue([
+        { residentId: 'r1', scheduledFor: new Date('2026-11-30T11:00:00Z') },
+      ]);
+      expect((await service.findAll()).items[0]).toMatchObject({
+        nextDose: 'Amanhã, 08:00',
+        nextDoseHint: 'ok',
+      });
+      repo.nextPending.mockResolvedValue([
+        { residentId: 'r1', scheduledFor: new Date('2026-11-29T11:00:00Z') },
+      ]);
+      expect((await service.findAll()).items[0]).toMatchObject({
+        nextDose: 'Atrasada, 08:00',
+        nextDoseHint: 'late',
+      });
+    } finally {
+      jest.useRealTimers();
+    }
   });
 
   it('persists clinical fields and derives age from birthDate', async () => {

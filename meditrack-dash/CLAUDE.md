@@ -73,14 +73,15 @@ Roteamento baseado em arquivos (TanStack Router), árvore gerada em `src/routeTr
   `admins.$id.edit.tsx` (editar) — **CRUD de administradores**, restrito a `SUPER_ADMIN` na API.
 - `relatorios.tsx` — **Relatórios de adesão**: filtros por período (7/30 dias, mês),
   residente e medicamento; KPIs, gráfico diário de adesão (recharts), tabela por residente;
-  exportação em PDF. Consome `GET /reports/summary`.
-- `configuracoes.tsx` — Configurações da conta/aplicação.
+  exportação em PDF e CSV com filtros e proteção contra fórmulas. Consome `GET /reports/summary`.
+- `configuracoes.tsx` — Configurações da conta, edição do próprio nome e senha e dados da instituição; edição da instituição restrita a administradores.
 - `__root.tsx` — layout raiz: `QueryClientProvider`, `Toaster` (sonner), meta tags, páginas de
   404 e erro genérico.
 
 ## Componentes principais (`src/components/`)
 
-- `AdminShell.tsx` — shell/layout comum das páginas internas (sidebar, header, navegação).
+- `AdminShell.tsx` — shell/layout comum das páginas internas (sidebar, header, navegação). O avatar do header abre um menu de conta com acesso a Configurações e saída; o fechamento de sessão sempre limpa a sessão local, mesmo se a API estiver indisponível.
+- `QuickNavigation.tsx` — busca de áreas acessíveis no cabeçalho, também aberta por Ctrl/⌘+K; respeita permissões e troca obrigatória de senha.
 - `ResidentForm.tsx`, `ProfessionalForm.tsx`, `AdminForm.tsx` — formulários reutilizados entre
   as telas de criação e edição de cada entidade.
 - `Logo.tsx` — logotipo do MediTrack.
@@ -141,6 +142,7 @@ desatualizado.
 - `/plantao` (Agenda do dia): doses do dia agrupadas por horário, com navegação de data, filtro por residente
   e abas (todas/atrasadas/pendentes/concluídas/não administradas, filtradas no cliente). Atualiza a cada 30 s.
   Filtros ficam na URL (`?date=&filter=&residentId=`), então o painel e o perfil do residente linkam direto.
+- A agenda exporta em PDF as doses visíveis e seus filtros; a exportação é bloqueada enquanto atualiza ou quando a resposta foi truncada.
 - `DoseRow` mostra a alergia do residente junto ao medicamento; `SkipDoseDialog` exige motivo.
   "Desfazer" aparece só para `can("dose:reopen")` (admins).
 - `/residentes/$id` (perfil): alergias em destaque, dados, prescrições ativas e histórico de 7 dias.
@@ -151,7 +153,7 @@ desatualizado.
   (20/página) de quem fez o quê, com filtros na URL (`entity`, `result=failed`, `from`, `to`, `q`, `page`).
 - `lib/audit.ts` traduz `action` em rótulo/ícone/tom (`auditMeta`) e `details` em frase (`auditDetail`), sem exibir valores.
   Ação nova na API precisa de entrada em `ACTIONS` (senão aparece a chave crua).
-- Botão "Exportar CSV": baixa via `fetch` com token (`exportAudit` + `downloadText`), respeitando os filtros ativos.
+- Botão "Exportar CSV": baixa via `fetch` com token (`exportAudit` + `downloadText`), respeitando os filtros ativos e avisa quando o limite de 10.000 registros truncar a exportação.
 - Nome do residente no registro vira link para o perfil (exceto exclusão).
 
 ## Senhas

@@ -4,6 +4,7 @@ import { AuthService } from './auth.service';
 import { LoginDto } from './dto/login.dto';
 import { Public } from '../../shared/decorators/public.decorator';
 import { JwtAuthGuard } from '../../shared/guards/jwt-auth.guard';
+import { AllowTemporaryPassword } from '../../shared/decorators/allow-temporary-password.decorator';
 
 @Controller('auth')
 export class AuthController {
@@ -17,6 +18,7 @@ export class AuthController {
   }
 
   @UseGuards(JwtAuthGuard)
+  @AllowTemporaryPassword()
   @Audit({ action: 'auth.logout', entity: 'Auth' })
   @Post('logout')
   async logout(@Req() req: any) {
