@@ -19,7 +19,7 @@ import { requireAuth } from "@/lib/auth";
 import { doseStatusMeta, groupByTime } from "@/lib/doses";
 import { exportTablePdf } from "@/lib/pdf";
 import { useDoseMutations, useDoses, useMe, useResidentOptions } from "@/lib/queries";
-import { addDays, formatDateLong, formatTime, todayString } from "@/lib/time";
+import { addDays, formatDateLong, formatTime, isCalendarDate, todayString } from "@/lib/time";
 import type { Dose } from "@/lib/types";
 
 const FILTERS = ["all", "overdue", "pending", "done", "skipped"] as const;
@@ -30,7 +30,7 @@ type Search = { date?: string; filter?: Filter; residentId?: string };
 export const Route = createFileRoute("/plantao")({
   beforeLoad: requireAuth,
   validateSearch: (s: Record<string, unknown>): Search => ({
-    date: typeof s.date === "string" && /^\d{4}-\d{2}-\d{2}$/.test(s.date) ? s.date : undefined,
+    date: isCalendarDate(s.date) ? s.date : undefined,
     filter: FILTERS.includes(s.filter as Filter) ? (s.filter as Filter) : undefined,
     residentId: typeof s.residentId === "string" && s.residentId ? s.residentId : undefined,
   }),
@@ -98,8 +98,10 @@ function PlantaoPage() {
     try {
       await action;
       toast.success(success);
+      return true;
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "Não foi possível registrar a dose");
+      return false;
     }
   };
 
@@ -329,8 +331,11 @@ function PlantaoPage() {
         onClose={() => setSkipping(null)}
         onSubmit={async (reason, note) => {
           if (!skipping) return;
-          await run(skip.mutateAsync({ id: skipping.id, reason, note }), "Registro salvo");
-          setSkipping(null);
+          const saved = await run(
+            skip.mutateAsync({ id: skipping.id, reason, note }),
+            "Registro salvo",
+          );
+          if (saved) setSkipping(null);
         }}
       />
 

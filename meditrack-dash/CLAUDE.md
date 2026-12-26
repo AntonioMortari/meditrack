@@ -74,13 +74,13 @@ Roteamento baseado em arquivos (TanStack Router), árvore gerada em `src/routeTr
 - `relatorios.tsx` — **Relatórios de adesão**: filtros por período (7/30 dias, mês),
   residente e medicamento; KPIs, gráfico diário de adesão (recharts), tabela por residente;
   exportação em PDF. Consome `GET /reports/summary`.
-- `configuracoes.tsx` — Configurações da conta/aplicação.
+- `configuracoes.tsx` — Configurações da conta, com edição do próprio nome e troca de senha.
 - `__root.tsx` — layout raiz: `QueryClientProvider`, `Toaster` (sonner), meta tags, páginas de
   404 e erro genérico.
 
 ## Componentes principais (`src/components/`)
 
-- `AdminShell.tsx` — shell/layout comum das páginas internas (sidebar, header, navegação).
+- `AdminShell.tsx` — shell/layout comum das páginas internas (sidebar, header, navegação). O avatar do header abre um menu de conta com acesso a Configurações e saída; o fechamento de sessão sempre limpa a sessão local, mesmo se a API estiver indisponível.
 - `ResidentForm.tsx`, `ProfessionalForm.tsx`, `AdminForm.tsx` — formulários reutilizados entre
   as telas de criação e edição de cada entidade.
 - `Logo.tsx` — logotipo do MediTrack.

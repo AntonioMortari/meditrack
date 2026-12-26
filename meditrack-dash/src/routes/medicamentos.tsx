@@ -683,7 +683,7 @@ function ConfirmDeleteDialog({
                 Esta ação não pode ser desfeita. A prescrição de{" "}
                 <span className="font-semibold text-foreground">{target?.drug}</span> para{" "}
                 <span className="font-semibold text-foreground">{target?.resident}</span> será
-                removida permanentemente.
+                removida permanentemente, junto com todos os registros de doses associados.
               </AlertDialogDescription>
             </div>
           </div>
