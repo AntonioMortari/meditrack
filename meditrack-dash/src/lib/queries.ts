@@ -74,6 +74,14 @@ export function useChangePassword() {
   });
 }
 
+export function useUpdateProfile() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: api.updateMyProfile,
+    onSuccess: (user) => qc.setQueryData(queryKeys.me, user),
+  });
+}
+
 // ---- Residents ----
 export const useResidents = (params: ResidentsParams) =>
   useQuery({
