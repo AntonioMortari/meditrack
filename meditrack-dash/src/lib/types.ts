@@ -2,6 +2,13 @@
 
 export type Role = "USER" | "ADMIN" | "SUPER_ADMIN";
 
+export type Institution = {
+  name: string;
+  email: string | null;
+  phone: string | null;
+  address: string | null;
+};
+
 export type CurrentUser = {
   id: string;
   email: string;
@@ -264,6 +271,7 @@ export const AUDIT_ENTITIES = [
   "Admin",
   "Auth",
   "Audit",
+  "Institution",
 ] as const;
 export type AuditEntity = (typeof AUDIT_ENTITIES)[number];
 

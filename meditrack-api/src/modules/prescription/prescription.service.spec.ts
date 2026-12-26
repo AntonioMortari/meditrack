@@ -1,4 +1,4 @@
-import { NotFoundException } from '@nestjs/common';
+import { BadRequestException, NotFoundException } from '@nestjs/common';
 import { PrescriptionService } from './prescription.service';
 
 describe('PrescriptionService', () => {
@@ -57,5 +57,30 @@ describe('PrescriptionService', () => {
     await expect(service.findOne('x')).rejects.toBeInstanceOf(
       NotFoundException,
     );
+  });
+
+  it('rejects inverted calendar periods on create and partial updates', async () => {
+    const { service, repo, scheduler } = setup({
+      ...row,
+      startDate: new Date('2026-12-10T12:00:00Z'),
+      endDate: new Date('2026-12-20T12:00:00Z'),
+    });
+    repo.create = jest.fn();
+    repo.update = jest.fn();
+    await expect(
+      service.create({
+        startDate: '2026-12-10T12:00:00Z',
+        endDate: '2026-12-09T12:00:00Z',
+      }),
+    ).rejects.toBeInstanceOf(BadRequestException);
+    await expect(
+      service.update('p1', { endDate: '2026-12-09T12:00:00Z' }),
+    ).rejects.toBeInstanceOf(BadRequestException);
+    await expect(
+      service.update('p1', { startDate: '2026-12-21T12:00:00Z' }),
+    ).rejects.toBeInstanceOf(BadRequestException);
+    expect(repo.create).not.toHaveBeenCalled();
+    expect(repo.update).not.toHaveBeenCalled();
+    expect(scheduler.syncPrescription).not.toHaveBeenCalled();
   });
 });
