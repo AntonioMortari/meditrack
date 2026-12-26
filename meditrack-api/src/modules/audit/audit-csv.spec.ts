@@ -28,7 +28,7 @@ describe('csvCell', () => {
   });
 
   it('neutralises spreadsheet formulas (CSV injection)', () => {
-    for (const evil of ['=1+1', '+cmd', '-2', '@SUM(A1)'])
+    for (const evil of ['=1+1', '+cmd', '-2', '@SUM(A1)', '  =1+1', '\t+cmd'])
       expect(csvCell(evil)).toBe(`'${evil}`);
   });
 });

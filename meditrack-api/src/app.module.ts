@@ -14,6 +14,7 @@ import { ProfessionalModule } from './modules/professional/professional.module';
 import { DosesModule } from './modules/doses/doses.module';
 import { AuditModule } from './modules/audit/audit.module';
 import { ReportsModule } from './modules/reports/reports.module';
+import { InstitutionModule } from './modules/institution/institution.module';
 
 @Module({
   imports: [
@@ -39,6 +40,7 @@ import { ReportsModule } from './modules/reports/reports.module';
     DosesModule,
     ReportsModule,
     AuditModule,
+    InstitutionModule,
   ],
   controllers: [AppController],
   providers: [AppService, { provide: APP_GUARD, useClass: ThrottlerGuard }],

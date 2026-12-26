@@ -43,7 +43,7 @@ export class AdminService {
   }
 
   async findAll() {
-    const users = await this.usersRepository.findMany();
+    const users = await this.usersRepository.findAdministrators();
     return users.map(({ password, ...user }) => user);
   }
 

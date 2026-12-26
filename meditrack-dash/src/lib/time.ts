@@ -15,6 +15,22 @@ export function dateString(date: Date = new Date()): string {
 
 export const todayString = () => dateString(new Date());
 
+/** Store a date-only form value at midday UTC so it remains on that day in the institution's zone. */
+export function calendarDateToIso(date: string): string {
+  return new Date(`${date}T12:00:00.000Z`).toISOString();
+}
+
+/** Reject impossible dates supplied via a shared URL instead of silently rolling them over. */
+export function isCalendarDate(value: unknown): value is string {
+  if (typeof value !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
+  const [year, month, day] = value.split("-").map(Number);
+  if (year < 1000) return false;
+  const date = new Date(Date.UTC(year, month - 1, day));
+  return (
+    date.getUTCFullYear() === year && date.getUTCMonth() === month - 1 && date.getUTCDate() === day
+  );
+}
+
 export function addDays(dateStr: string, days: number): string {
   const [y, m, d] = dateStr.split("-").map(Number);
   return new Date(Date.UTC(y, m - 1, d + days)).toISOString().slice(0, 10);

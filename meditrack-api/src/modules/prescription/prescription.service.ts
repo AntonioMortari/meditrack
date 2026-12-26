@@ -1,8 +1,27 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
+import {
+  BadRequestException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
 import { PrescriptionsRepository } from './repositories/prescriptions.repository';
 import { paginated, resolvePage } from '../../shared/pagination/pagination';
 import { DoseSchedulerService } from '../doses/dose-scheduler.service';
 import { ListPrescriptionsQueryDto } from './dto/list-prescriptions-query.dto';
+import { zonedDateString } from '../../shared/time';
+
+function validatePeriod(
+  start: Date | string,
+  end: Date | string | null | undefined,
+) {
+  if (
+    end &&
+    zonedDateString(new Date(end)) < zonedDateString(new Date(start))
+  ) {
+    throw new BadRequestException(
+      'A data de fim não pode ser anterior ao início.',
+    );
+  }
+}
 
 @Injectable()
 export class PrescriptionService {
@@ -43,12 +62,21 @@ export class PrescriptionService {
 
   // Every write re-syncs the prescription's scheduled doses (today and tomorrow).
   async create(data: any) {
+    validatePeriod(data.startDate ?? new Date(), data.endDate);
     const created = await this.prescriptionsRepository.create(data);
     await this.doseScheduler.syncPrescription(created.id);
     return created;
   }
 
   async update(id: string, data: any) {
+    if (data.startDate !== undefined || data.endDate !== undefined) {
+      const current = await this.prescriptionsRepository.findById(id);
+      if (!current) throw new NotFoundException('Prescription not found');
+      validatePeriod(
+        data.startDate ?? current.startDate,
+        data.endDate === undefined ? current.endDate : data.endDate,
+      );
+    }
     const updated = await this.prescriptionsRepository.update(id, data);
     await this.doseScheduler.syncPrescription(id);
     return updated;
