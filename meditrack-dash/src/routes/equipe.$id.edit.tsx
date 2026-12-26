@@ -107,6 +107,7 @@ export function EditProfessionalPage() {
           onSubmit={handleSubmit}
           onDelete={() => setConfirmOpen(true)}
           initials={initials}
+          emailRequired={!professional || Boolean(professional.email)}
         />
 
         <AlertDialog open={confirmOpen} onOpenChange={setConfirmOpen}>

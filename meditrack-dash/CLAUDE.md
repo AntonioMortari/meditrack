@@ -146,6 +146,8 @@ desatualizado.
 - `permissions.ts` — `can(role, action)` espelha os `@Roles()` da API; a UI esconde o que daria 403
   (`useMe().can(...)`, `<RequireAction>`). A API continua sendo a fonte da verdade.
 - `resident-mapper.ts` / `professional-mapper.ts` — formulário ⇄ API. Campos opcionais em branco vão como `null`.
+- Profissionais antigos sem e-mail podem ser editados sem preenchê-lo; novos cadastros e registros
+  que já possuem e-mail continuam exigindo esse campo.
 - Residentes antigos sem data de nascimento podem ser editados sem preenchê-la; novos cadastros e
   residentes que já possuem data continuam exigindo esse campo.
 - Gênero de residente não informado permanece vazio ao editar, em vez de assumir feminino; o formulário

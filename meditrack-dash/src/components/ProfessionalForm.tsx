@@ -67,6 +67,7 @@ export function ProfessionalForm({
   onSubmit,
   onDelete,
   initials,
+  emailRequired = true,
 }: {
   mode: "create" | "edit";
   values: ProfessionalFormValues;
@@ -74,6 +75,7 @@ export function ProfessionalForm({
   onSubmit: (e: React.FormEvent) => void;
   onDelete?: () => void;
   initials: string;
+  emailRequired?: boolean;
 }) {
   const set = <K extends keyof ProfessionalFormValues>(k: K, v: ProfessionalFormValues[K]) =>
     onChange({ ...values, [k]: v });
@@ -152,14 +154,17 @@ export function ProfessionalForm({
               </div>
             </header>
             <div className="p-6 grid grid-cols-1 md:grid-cols-2 gap-4">
-              <Field label="E-mail" required>
+              <Field
+                label={emailRequired ? "E-mail" : "E-mail (opcional)"}
+                required={emailRequired}
+              >
                 <input
                   type="email"
                   className={inputClass}
                   placeholder="nome@meditrack.com"
                   value={values.email}
                   onChange={(e) => set("email", e.target.value)}
-                  required
+                  required={emailRequired}
                 />
               </Field>
               <Field label="Telefone">
