@@ -10,6 +10,7 @@ import {
 import { Throttle } from '@nestjs/throttler';
 import { UsersService } from './users.service';
 import { ChangePasswordDto } from './dto/change-password.dto';
+import { UpdateProfileDto } from './dto/update-profile.dto';
 import { JwtAuthGuard } from '../../shared/guards/jwt-auth.guard';
 
 @Controller('users')
@@ -20,6 +21,13 @@ export class UsersController {
   @Get('me')
   getProfile(@Request() req: any) {
     return this.usersService.getProfile(req.user.id);
+  }
+
+  @UseGuards(JwtAuthGuard)
+  @Audit({ action: 'user.profile_update', entity: 'User' })
+  @Patch('me')
+  updateProfile(@Request() req: any, @Body() dto: UpdateProfileDto) {
+    return this.usersService.updateProfile(req.user.id, dto);
   }
 
   // Tighter limit: this endpoint verifies the current password, so it must not be brute-forceable.

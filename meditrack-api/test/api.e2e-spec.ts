@@ -694,4 +694,33 @@ describe('API (e2e, PostgreSQL)', () => {
       await audit(adminToken, { from: 'ontem' }).expect(400);
     });
   });
+
+  it('updates only the authenticated user profile and audits the change', async () => {
+    const token = await login(userEmail);
+    const response = await request(app.getHttpServer())
+      .patch('/users/me')
+      .set('Authorization', `Bearer ${token}`)
+      .send({ name: '  Maria Silva  ', role: 'SUPER_ADMIN' })
+      .expect(200);
+    expect(response.body).toMatchObject({
+      email: userEmail,
+      role: 'USER',
+      profile: { name: 'Maria Silva', initials: 'MS' },
+    });
+    expect(response.body).not.toHaveProperty('password');
+    const fetched = await request(app.getHttpServer())
+      .get('/users/me')
+      .set('Authorization', `Bearer ${token}`)
+      .expect(200);
+    expect(fetched.body.profile.name).toBe('Maria Silva');
+    await request(app.getHttpServer())
+      .patch('/users/me')
+      .set('Authorization', `Bearer ${token}`)
+      .send({ name: '  ' })
+      .expect(400);
+    const audit = await prisma.auditLog.findFirst({
+      where: { actorEmail: userEmail, action: 'user.profile_update' },
+    });
+    expect(audit).not.toBeNull();
+  });
 });

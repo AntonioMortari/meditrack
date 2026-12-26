@@ -32,6 +32,8 @@ import {
 import type { Prescription, PrescriptionInput, PrescriptionStatus } from "@/lib/types";
 import { exportTablePdf } from "@/lib/pdf";
 import { requireAuth } from "@/lib/auth";
+import { validatePrescriptionSchedule } from "@/lib/prescription-validation";
+import { calendarDateToIso, todayString } from "@/lib/time";
 
 export const Route = createFileRoute("/medicamentos")({
   beforeLoad: requireAuth,
@@ -450,11 +452,10 @@ function PrescriptionModal({
   const [status, setStatus] = useState<Status>(initial?.status ?? "Ativa");
   const [times, setTimes] = useState<string[]>(initial?.times ?? ["08:00"]);
   const [newTime, setNewTime] = useState("");
-  const [startDate, setStartDate] = useState(
-    initial?.startDate?.split("T")[0] ?? new Date().toISOString().split("T")[0],
-  );
+  const [startDate, setStartDate] = useState(initial?.startDate?.split("T")[0] ?? todayString());
   const [endDate, setEndDate] = useState(initial?.endDate?.split("T")[0] ?? "");
   const [notes, setNotes] = useState(initial?.notes ?? "");
+  const [scheduleError, setScheduleError] = useState<string | null>(null);
 
   const addTime = () => {
     if (newTime && !times.includes(newTime)) {
@@ -466,6 +467,9 @@ function PrescriptionModal({
   const submit = (e: React.FormEvent) => {
     e.preventDefault();
     if (!drug.trim() || !residentId || !dose.trim()) return;
+    const problem = validatePrescriptionSchedule(frequency, times, startDate, endDate);
+    setScheduleError(problem);
+    if (problem) return;
     onSave({
       drug: drug.trim(),
       drugIcon: initial?.drugIcon ?? "pill",
@@ -475,8 +479,8 @@ function PrescriptionModal({
       times,
       status,
       notes,
-      startDate: new Date(startDate).toISOString(),
-      endDate: endDate ? new Date(endDate).toISOString() : null,
+      startDate: calendarDateToIso(startDate),
+      endDate: endDate ? calendarDateToIso(endDate) : null,
     });
   };
 
@@ -551,6 +555,17 @@ function PrescriptionModal({
               />
             </Field>
           </div>
+
+          {frequency === "Se necessário" && (
+            <p className="text-sm text-muted-foreground">
+              Prescrições “Se necessário” não geram doses automáticas na agenda.
+            </p>
+          )}
+          {scheduleError && (
+            <p role="alert" className="text-sm font-medium text-destructive">
+              {scheduleError}
+            </p>
+          )}
 
           <div>
             <span className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">
@@ -683,7 +698,7 @@ function ConfirmDeleteDialog({
                 Esta ação não pode ser desfeita. A prescrição de{" "}
                 <span className="font-semibold text-foreground">{target?.drug}</span> para{" "}
                 <span className="font-semibold text-foreground">{target?.resident}</span> será
-                removida permanentemente.
+                removida permanentemente, junto com todos os registros de doses associados.
               </AlertDialogDescription>
             </div>
           </div>
