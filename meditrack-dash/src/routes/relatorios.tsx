@@ -6,6 +6,9 @@ import { FormSelect } from "@/components/FormSelect";
 import { useDrugs, useReports, useResidentOptions } from "@/lib/queries";
 import { exportTablePdf } from "@/lib/pdf";
 import { requireAuth } from "@/lib/auth";
+import { downloadText } from "@/lib/audit";
+import { reportCsv } from "@/lib/report-csv";
+import { todayString } from "@/lib/time";
 
 export const Route = createFileRoute("/relatorios")({
   beforeLoad: requireAuth,
@@ -96,6 +99,28 @@ function RelatoriosPage() {
     setPeriod(DEFAULT_PERIOD);
     setResidentId("all");
     setDrug("all");
+  };
+
+  const exportCsv = () => {
+    if (!data || isError || loading || data.residents.length === 0) {
+      toast.error("Não há dados para exportar");
+      return;
+    }
+    const periodLabel =
+      period === "30" ? "Últimos 30 dias" : period === "month" ? "Este mês" : "Últimos 7 dias";
+    const resident =
+      residentId === "all"
+        ? "Todos"
+        : (residentOptions.find((r) => r.id === residentId)?.name ?? "Selecionado");
+    downloadText(
+      `meditrack-adesao-${todayString()}.csv`,
+      reportCsv(data.residents, {
+        period: periodLabel,
+        resident,
+        drug: drug === "all" ? "Todos" : drug,
+      }),
+    );
+    toast.success("CSV gerado com sucesso");
   };
 
   const handleExport = () => {
@@ -212,6 +237,17 @@ function RelatoriosPage() {
               picture_as_pdf
             </span>
             Exportar PDF
+          </button>
+          <button
+            type="button"
+            onClick={exportCsv}
+            disabled={loading || isError || !data || data.residents.length === 0}
+            className="inline-flex items-center gap-2 rounded-xl border border-border bg-background px-4 py-2 text-sm font-semibold hover:bg-muted disabled:opacity-50"
+          >
+            <span className="material-symbols-outlined" style={{ fontSize: 18 }}>
+              download
+            </span>
+            Exportar CSV
           </button>
         </div>
       </section>

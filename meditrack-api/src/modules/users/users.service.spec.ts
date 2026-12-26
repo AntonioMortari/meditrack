@@ -20,6 +20,34 @@ describe('UsersService', () => {
     );
   });
 
+  it('updates the authenticated user name and initials without returning a password', async () => {
+    const user = { id: 'u1', password: 'secret', profile: null };
+    const repo = {
+      findById: jest.fn().mockResolvedValue(user),
+      update: jest.fn().mockResolvedValue({}),
+    } as any;
+    const result = await new UsersService(repo).updateProfile('u1', {
+      name: '  Maria Silva  ',
+    });
+    expect(repo.update).toHaveBeenCalledWith('u1', {
+      profile: {
+        upsert: {
+          create: { name: 'Maria Silva', initials: 'MS' },
+          update: { name: 'Maria Silva', initials: 'MS' },
+        },
+      },
+    });
+    expect(result).not.toHaveProperty('password');
+  });
+
+  it('rejects blank profile names without writing', async () => {
+    const repo = { findById: jest.fn(), update: jest.fn() } as any;
+    await expect(
+      new UsersService(repo).updateProfile('u1', { name: '   ' }),
+    ).rejects.toBeInstanceOf(BadRequestException);
+    expect(repo.update).not.toHaveBeenCalled();
+  });
+
   describe('changePassword', () => {
     const withPassword = async () => {
       const user = {

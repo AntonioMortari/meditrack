@@ -72,3 +72,19 @@ jobs:
       - run: npm run typecheck
       - run: npm test
       - run: npm run build
+      - name: Build Node production target
+        run: DEPLOY_TARGET=node npm run build
+      - name: Smoke test Node production server
+        run: |
+          PORT=18189 node server-node.mjs > "$RUNNER_TEMP/meditrack-dash.log" 2>&1 &
+          server_pid=$!
+          trap 'kill "$server_pid" 2>/dev/null || true' EXIT
+          for attempt in {1..20}; do
+            if curl --silent --show-error --fail http://127.0.0.1:18189/ -o /dev/null; then
+              exit 0
+            fi
+            if ! kill -0 "$server_pid" 2>/dev/null; then break; fi
+            sleep 1
+          done
+          cat "$RUNNER_TEMP/meditrack-dash.log"
+          exit 1
