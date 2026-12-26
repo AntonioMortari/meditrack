@@ -218,7 +218,6 @@ export const useDoses = (params: DosesParams) =>
   useQuery({
     queryKey: queryKeys.doses(params),
     queryFn: () => api.getDoses(params),
-    placeholderData: keepPreviousData,
     refetchInterval: 30_000,
   });
 

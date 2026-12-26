@@ -97,8 +97,10 @@ function PlantaoPage() {
     try {
       await action;
       toast.success(success);
+      return true;
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "Não foi possível registrar a dose");
+      return false;
     }
   };
 
@@ -285,8 +287,11 @@ function PlantaoPage() {
         onClose={() => setSkipping(null)}
         onSubmit={async (reason, note) => {
           if (!skipping) return;
-          await run(skip.mutateAsync({ id: skipping.id, reason, note }), "Registro salvo");
-          setSkipping(null);
+          const saved = await run(
+            skip.mutateAsync({ id: skipping.id, reason, note }),
+            "Registro salvo",
+          );
+          if (saved) setSkipping(null);
         }}
       />
 
