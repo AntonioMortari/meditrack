@@ -50,6 +50,7 @@ padrão Controller → Service → Repository (quando há acesso a dados mais el
   as marcadas com `@Public()`. `JwtStrategy` (`modules/auth/strategies/jwt.strategy.ts`) valida o
   token: confere a tabela `RevokedToken` e carrega o usuário do Postgres a cada request (sem hash de senha). `JWT_SECRET` é **obrigatório** (a API não sobe sem ele).
   `User.lastAccess` é gravado por `LastAccessService` no máximo 1x/min por usuário.
+- Contas com senha temporária só acessam `GET /users/me`, troca de senha e logout até alterarem a senha; as demais rotas protegidas retornam 403.
 - `RolesGuard` + decorator `@Roles(...)` (`shared/guards/roles.guard.ts`,
   `shared/decorators/roles.decorator.ts`) restringem endpoints por papel.
 
