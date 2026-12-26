@@ -88,6 +88,48 @@ describe('API (e2e, PostgreSQL)', () => {
     await request(app.getHttpServer()).get('/residents').expect(401);
   });
 
+  it('shows the earliest actual pending dose in the resident list', async () => {
+    const token = await login(adminEmail);
+    const resident = await prisma.resident.create({
+      data: {
+        name: `E2E Próxima ${suffix}`,
+        initials: 'EP',
+        room: 'E2E',
+        age: 70,
+      },
+    });
+    residentIds.push(resident.id);
+    const prescription = await prisma.prescription.create({
+      data: {
+        residentId: resident.id,
+        drug: 'Teste',
+        dose: '1',
+        frequency: '1x por semana',
+        times: ['08:00'],
+      },
+    });
+    const first = new Date(Date.now() + 20 * 60_000);
+    const second = new Date(Date.now() + 40 * 60_000);
+    await prisma.doseEvent.createMany({
+      data: [first, second].map((scheduledFor) => ({
+        residentId: resident.id,
+        prescriptionId: prescription.id,
+        scheduledFor,
+      })),
+    });
+    const response = await request(app.getHttpServer())
+      .get('/residents')
+      .query({ q: `E2E Próxima ${suffix}` })
+      .set('Authorization', `Bearer ${token}`)
+      .expect(200);
+    const time = new Intl.DateTimeFormat('pt-BR', {
+      timeZone: 'America/Sao_Paulo',
+      hour: '2-digit',
+      minute: '2-digit',
+    }).format(first);
+    expect(response.body.items[0].nextDose).toContain(time);
+  });
+
   it('only administrators can save institution settings', async () => {
     const adminToken = await login(adminEmail);
     const userToken = await login(userEmail);
