@@ -14,15 +14,13 @@ describe('PrescriptionService', () => {
       syncPrescription: jest.fn().mockResolvedValue(undefined),
     } as any;
     const prisma = {} as any;
-    prisma.$queryRaw = jest
-      .fn()
-      .mockResolvedValue([
-        {
-          residentId: 'r1',
-          startDate: found?.startDate,
-          endDate: found?.endDate,
-        },
-      ]);
+    prisma.$queryRaw = jest.fn().mockResolvedValue([
+      {
+        residentId: 'r1',
+        startDate: found?.startDate,
+        endDate: found?.endDate,
+      },
+    ]);
     prisma.$transaction = jest.fn((fn: (tx: any) => Promise<unknown>) =>
       fn(prisma),
     );
