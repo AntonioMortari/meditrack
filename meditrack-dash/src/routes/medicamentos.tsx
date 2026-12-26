@@ -33,6 +33,7 @@ import type { Prescription, PrescriptionInput, PrescriptionStatus } from "@/lib/
 import { exportTablePdf } from "@/lib/pdf";
 import { requireAuth } from "@/lib/auth";
 import { validatePrescriptionSchedule } from "@/lib/prescription-validation";
+import { calendarDateToIso, todayString } from "@/lib/time";
 
 export const Route = createFileRoute("/medicamentos")({
   beforeLoad: requireAuth,
@@ -451,9 +452,7 @@ function PrescriptionModal({
   const [status, setStatus] = useState<Status>(initial?.status ?? "Ativa");
   const [times, setTimes] = useState<string[]>(initial?.times ?? ["08:00"]);
   const [newTime, setNewTime] = useState("");
-  const [startDate, setStartDate] = useState(
-    initial?.startDate?.split("T")[0] ?? new Date().toISOString().split("T")[0],
-  );
+  const [startDate, setStartDate] = useState(initial?.startDate?.split("T")[0] ?? todayString());
   const [endDate, setEndDate] = useState(initial?.endDate?.split("T")[0] ?? "");
   const [notes, setNotes] = useState(initial?.notes ?? "");
   const [scheduleError, setScheduleError] = useState<string | null>(null);
@@ -480,8 +479,8 @@ function PrescriptionModal({
       times,
       status,
       notes,
-      startDate: new Date(startDate).toISOString(),
-      endDate: endDate ? new Date(endDate).toISOString() : null,
+      startDate: calendarDateToIso(startDate),
+      endDate: endDate ? calendarDateToIso(endDate) : null,
     });
   };
 
@@ -699,7 +698,7 @@ function ConfirmDeleteDialog({
                 Esta ação não pode ser desfeita. A prescrição de{" "}
                 <span className="font-semibold text-foreground">{target?.drug}</span> para{" "}
                 <span className="font-semibold text-foreground">{target?.resident}</span> será
-                removida permanentemente.
+                removida permanentemente, junto com todos os registros de doses associados.
               </AlertDialogDescription>
             </div>
           </div>
