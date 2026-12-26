@@ -87,6 +87,7 @@ padrão Controller → Service → Repository (quando há acesso a dados mais el
 - Modelo `Prescription`: medicamento (`drug`), ícone (`drugIcon`: pill/medication/vaccines),
   dose, frequência, horários (`times[]`), status (`Ativa`/`Pausada`/`Encerrada`), notas, período
   de vigência (`startDate`/`endDate`), vinculada a um `Resident`. Gera `DoseEvent`s.
+- A data final não pode anteceder a data inicial no calendário da instituição, inclusive em atualizações parciais.
 
 ### Profissionais (`modules/professional`)
 - `GET /professionals`, `GET /professionals/:id` — leitura liberada.
