@@ -6,6 +6,7 @@ import {
 import * as bcrypt from 'bcrypt';
 import { UsersRepository } from './repositories/users.repository';
 import { ChangePasswordDto } from './dto/change-password.dto';
+import { UpdateProfileDto } from './dto/update-profile.dto';
 
 @Injectable()
 export class UsersService {
@@ -38,5 +39,26 @@ export class UsersService {
       mustChangePassword: false,
     });
     return { success: true };
+  }
+
+  async updateProfile(userId: string, dto: UpdateProfileDto) {
+    const name = dto.name.trim();
+    if (name.length < 2 || name.length > 100) {
+      throw new BadRequestException('Informe um nome válido.');
+    }
+    const user = await this.usersRepository.findById(userId);
+    if (!user) throw new NotFoundException('User not found');
+    const initials = name
+      .split(/\s+/)
+      .slice(0, 2)
+      .map((part) => part[0])
+      .join('')
+      .toUpperCase();
+    await this.usersRepository.update(userId, {
+      profile: {
+        upsert: { create: { name, initials }, update: { name, initials } },
+      },
+    });
+    return this.getProfile(userId);
   }
 }

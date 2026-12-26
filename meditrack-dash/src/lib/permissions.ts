@@ -3,6 +3,7 @@ import type { Role } from "./types";
 /** Mirrors the @Roles() rules of meditrack-api. The API stays the source of truth; this only hides what would 403. */
 export type Action =
   | "resident:write"
+  | "institution:write"
   | "professional:write"
   | "prescription:write"
   | "admin:manage"
@@ -10,6 +11,7 @@ export type Action =
   | "audit:read";
 
 const MATRIX: Record<Action, Role[]> = {
+  "institution:write": ["ADMIN", "SUPER_ADMIN"],
   "resident:write": ["ADMIN", "SUPER_ADMIN"],
   "professional:write": ["ADMIN", "SUPER_ADMIN"],
   // The API does not restrict prescriptions by role today, so every signed-in user can write them.

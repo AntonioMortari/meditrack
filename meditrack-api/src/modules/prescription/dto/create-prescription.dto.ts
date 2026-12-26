@@ -4,7 +4,9 @@ import {
   IsNotEmpty,
   IsOptional,
   IsString,
+  Matches,
 } from 'class-validator';
+import { TIME_RE } from '../../../shared/time';
 
 export class CreatePrescriptionDto {
   @IsString()
@@ -29,6 +31,10 @@ export class CreatePrescriptionDto {
 
   @IsArray()
   @IsString({ each: true })
+  @Matches(TIME_RE, {
+    each: true,
+    message: 'Cada horário deve estar no formato HH:mm válido.',
+  })
   times: string[];
 
   @IsString()
