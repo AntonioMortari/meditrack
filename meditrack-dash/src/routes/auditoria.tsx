@@ -125,7 +125,7 @@ function AuditoriaPage() {
   const exportCsv = async () => {
     setExporting(true);
     try {
-      const csv = await exportAudit({
+      const { csv, truncated } = await exportAudit({
         q: q || undefined,
         entity: search.entity,
         success: search.result === "failed" ? "false" : undefined,
@@ -133,7 +133,11 @@ function AuditoriaPage() {
         to: search.to,
       });
       downloadText(`auditoria-${new Date().toISOString().slice(0, 10)}.csv`, csv);
-      toast.success("Exportação pronta");
+      if (truncated)
+        toast.warning(
+          "Arquivo limitado aos 10.000 registros mais recentes. Restrinja os filtros para exportar o restante.",
+        );
+      else toast.success("Exportação pronta");
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "Não foi possível exportar");
     } finally {

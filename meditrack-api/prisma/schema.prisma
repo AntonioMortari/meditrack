@@ -35,6 +35,15 @@ model Profile {
   user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
 }
 
+model Institution {
+  id        String @id @default("default")
+  name      String
+  email     String?
+  phone     String?
+  address   String?
+  updatedAt DateTime @updatedAt
+}
+
 model Resident {
   id        String   @id @default(uuid())
   name      String

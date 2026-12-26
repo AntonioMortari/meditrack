@@ -189,12 +189,29 @@ function ResidentProfilePage() {
               Gerenciar
             </Link>
           </div>
-          {prescriptions.isPending ? (
+          {prescriptions.isPending || prescriptions.isPlaceholderData ? (
             <p className="text-sm text-muted-foreground">Carregando…</p>
+          ) : prescriptions.isError ? (
+            <div role="alert" className="text-sm text-destructive">
+              Não foi possível carregar as prescrições.{" "}
+              <button
+                type="button"
+                onClick={() => prescriptions.refetch()}
+                className="font-semibold underline"
+              >
+                Tentar novamente
+              </button>
+            </div>
           ) : (prescriptions.data?.items.length ?? 0) === 0 ? (
             <p className="text-sm text-muted-foreground">Nenhuma prescrição ativa.</p>
           ) : (
             <ul className="divide-y divide-border">
+              {(prescriptions.data?.total ?? 0) > (prescriptions.data?.items.length ?? 0) && (
+                <li role="status" className="pb-2 text-sm text-warning-foreground">
+                  Exibindo as primeiras 50 prescrições ativas. Consulte Medicamentos para a lista
+                  completa.
+                </li>
+              )}
               {prescriptions.data?.items.map((p) => (
                 <li key={p.id} className="flex flex-wrap items-center gap-x-4 gap-y-1 py-3">
                   <span
@@ -233,28 +250,58 @@ function ResidentProfilePage() {
             <p className="text-xs text-muted-foreground">Últimos {HISTORY_DAYS} dias</p>
           </div>
           <div className="flex items-center gap-4 text-sm">
-            <span>
-              Adesão <strong className="tabular-nums">{adherenceOf(doses)}%</strong>
-            </span>
-            {overdue > 0 && (
+            {!history.isPending &&
+              !history.isPlaceholderData &&
+              !history.isError &&
+              !history.data?.truncated && (
+                <span>
+                  Adesão{" "}
+                  <strong className="tabular-nums">
+                    {doses.some((dose) => dose.status !== "pending")
+                      ? `${adherenceOf(doses)}%`
+                      : "Sem dados"}
+                  </strong>
+                </span>
+              )}
+            {!history.isError && !history.isPlaceholderData && overdue > 0 && (
               <span className="font-semibold text-destructive">{overdue} em atraso</span>
             )}
           </div>
         </div>
 
-        {history.isPending ? (
+        {history.isPending || history.isPlaceholderData ? (
           <p className="text-sm text-muted-foreground">Carregando…</p>
+        ) : history.isError ? (
+          <div role="alert" className="text-sm text-destructive">
+            Não foi possível carregar o histórico.{" "}
+            <button
+              type="button"
+              onClick={() => history.refetch()}
+              className="font-semibold underline"
+            >
+              Tentar novamente
+            </button>
+          </div>
         ) : days.length === 0 ? (
           <p className="text-sm text-muted-foreground">Nenhuma dose registrada neste período.</p>
         ) : (
           <div className="space-y-5">
+            {history.data?.truncated && (
+              <p role="status" className="text-sm text-warning-foreground">
+                Histórico incompleto: o limite de registros foi atingido.
+              </p>
+            )}
             {days.map((day) => (
               <div key={day}>
                 <h3 className="mb-2 text-sm font-bold text-foreground">
                   {day === today ? "Hoje" : formatDayShort(day)}
-                  <span className="ml-2 text-xs font-medium text-muted-foreground">
-                    {adherenceOf(byDay.get(day) ?? [])}% de adesão
-                  </span>
+                  {!history.data?.truncated && (
+                    <span className="ml-2 text-xs font-medium text-muted-foreground">
+                      {(byDay.get(day) ?? []).some((dose) => dose.status !== "pending")
+                        ? `${adherenceOf(byDay.get(day) ?? [])}% de adesão`
+                        : "Sem doses concluídas"}
+                    </span>
+                  )}
                 </h3>
                 <ul className="grid gap-2 sm:grid-cols-2 xl:grid-cols-3">
                   {(byDay.get(day) ?? []).map((d) => {
