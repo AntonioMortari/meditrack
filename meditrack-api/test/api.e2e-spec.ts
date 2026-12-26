@@ -88,6 +88,47 @@ describe('API (e2e, PostgreSQL)', () => {
     await request(app.getHttpServer()).get('/residents').expect(401);
   });
 
+  it('only administrators can save institution settings', async () => {
+    const adminToken = await login(adminEmail);
+    const userToken = await login(userEmail);
+    const original = await prisma.institution.findUnique({
+      where: { id: 'default' },
+    });
+    try {
+      await request(app.getHttpServer())
+        .put('/institution')
+        .set('Authorization', `Bearer ${userToken}`)
+        .send({ name: 'E2E Institution' })
+        .expect(403);
+      await request(app.getHttpServer())
+        .put('/institution')
+        .set('Authorization', `Bearer ${adminToken}`)
+        .send({ name: 'E2E Institution', phone: '123' })
+        .expect(200);
+      await request(app.getHttpServer())
+        .get('/institution')
+        .set('Authorization', `Bearer ${userToken}`)
+        .expect(200)
+        .expect(({ body }) => {
+          expect(body.name).toBe('E2E Institution');
+        });
+    } finally {
+      if (original) {
+        await prisma.institution.update({
+          where: { id: 'default' },
+          data: {
+            name: original.name,
+            email: original.email,
+            phone: original.phone,
+            address: original.address,
+          },
+        });
+      } else {
+        await prisma.institution.deleteMany({ where: { id: 'default' } });
+      }
+    }
+  });
+
   it('requires changing a temporary password before accessing protected data', async () => {
     const token = await login(temporaryEmail);
     const auth = `Bearer ${token}`;

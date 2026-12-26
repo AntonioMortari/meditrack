@@ -148,6 +148,8 @@ padrão Controller → Service → Repository (quando há acesso a dados mais el
 
 ## Banco de dados (`prisma/schema.prisma`)
 
+- `Institution`: dados de contato da instituição, registro único. `GET /institution` requer login; `PUT /institution` exige ADMIN ou SUPER_ADMIN e gera auditoria.
+
 - `AuditLog`: trilha de auditoria (ver seção Auditoria).
 Entidades: `User` (1:1 `Profile`), `Resident` (1:N `Prescription`, 1:N `DoseEvent`),
 `Prescription` (1:N `DoseEvent`), `DoseEvent`, `Professional` (independente, sem relação com
