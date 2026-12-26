@@ -1,4 +1,4 @@
-import { createFileRoute, useNavigate } from "@tanstack/react-router";
+import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { AdminShell } from "@/components/AdminShell";
 import { requireAuth } from "@/lib/auth";
 import { useDashboard, useMe } from "@/lib/queries";
@@ -17,12 +17,24 @@ export const Route = createFileRoute("/dashboard")({
   component: Dashboard,
 });
 
-type EventStatus = "done" | "pending" | "late";
+type EventStatus = "done" | "confirmed" | "pending" | "overdue" | "late" | "skipped" | "legacyLate";
 
 const statusMap: Record<EventStatus, { label: string; cls: string; icon: string }> = {
   done: { label: "Confirmada", cls: "bg-success-soft text-success", icon: "check_circle" },
+  confirmed: { label: "Confirmada", cls: "bg-success-soft text-success", icon: "check_circle" },
   pending: { label: "Pendente", cls: "bg-info-soft text-info", icon: "schedule" },
-  late: { label: "Atrasada", cls: "bg-destructive-soft text-destructive", icon: "error" },
+  overdue: { label: "Atrasada", cls: "bg-destructive-soft text-destructive", icon: "error" },
+  late: {
+    label: "Administrada com atraso",
+    cls: "bg-warning-soft text-warning-foreground",
+    icon: "schedule",
+  },
+  skipped: {
+    label: "Não administrada",
+    cls: "bg-destructive-soft text-destructive",
+    icon: "error",
+  },
+  legacyLate: { label: "Ocorrência", cls: "bg-destructive-soft text-destructive", icon: "error" },
 };
 
 function greeting(): string {
@@ -72,7 +84,7 @@ function StatCard({
   );
 }
 
-function Dashboard() {
+export function Dashboard() {
   const navigate = useNavigate();
   const { data, isPending: loading, isError, error, refetch } = useDashboard();
   const { user } = useMe();
@@ -138,12 +150,12 @@ function Dashboard() {
               badgeCls="bg-info-soft text-info"
             />
             <StatCard
-              label="Residentes em atraso"
+              label="Residentes com ocorrências"
               icon="warning"
               iconBg="bg-destructive-soft text-destructive"
               value={stats?.lateResidents ?? 0}
-              sub="requer atenção"
-              badge="Ação imediata"
+              sub="hoje"
+              badge="Acompanhar"
               badgeCls="bg-destructive-soft text-destructive"
             />
             <StatCard
@@ -193,13 +205,10 @@ function Dashboard() {
                     </thead>
                     <tbody className="divide-y divide-border">
                       {events.map((e) => {
-                        const s = statusMap[e.status as EventStatus] ?? statusMap.pending;
+                        const status = e.kind ?? (e.status === "late" ? "legacyLate" : e.status);
+                        const s = statusMap[status as EventStatus] ?? statusMap.pending;
                         return (
-                          <tr
-                            key={e.id}
-                            onClick={() => navigate({ to: "/plantao" })}
-                            className="hover:bg-muted/30 transition cursor-pointer"
-                          >
+                          <tr key={e.id} className="hover:bg-muted/30 transition">
                             <td className="px-5 py-3.5">
                               <span
                                 className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-semibold ${s.cls}`}
@@ -218,7 +227,17 @@ function Dashboard() {
                                 <div className="h-8 w-8 rounded-full bg-accent text-accent-foreground flex items-center justify-center text-xs font-bold">
                                   {e.initials}
                                 </div>
-                                <span className="font-medium text-foreground">{e.name}</span>
+                                <Link
+                                  to="/plantao"
+                                  search={{ residentId: e.residentId }}
+                                  className="font-medium text-primary hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary"
+                                >
+                                  {e.name}
+                                  <span className="sr-only">
+                                    {" "}
+                                    — ver dose de {e.detail} na agenda
+                                  </span>
+                                </Link>
                               </div>
                             </td>
                             <td className="px-5 py-3.5 text-muted-foreground">{e.detail}</td>
@@ -243,7 +262,7 @@ function Dashboard() {
                   >
                     warning
                   </span>
-                  <h2 className="text-base font-bold text-foreground">Alertas críticos</h2>
+                  <h2 className="text-base font-bold text-foreground">Ocorrências de hoje</h2>
                 </div>
                 <span className="rounded-full bg-destructive px-2 py-0.5 text-xs font-bold text-destructive-foreground">
                   {alerts.length}
@@ -252,35 +271,31 @@ function Dashboard() {
               <ul className="flex-1 divide-y divide-border">
                 {alerts.length === 0 ? (
                   <li className="px-5 py-10 text-center text-sm text-muted-foreground">
-                    Nenhum alerta no momento.
+                    Nenhuma ocorrência no momento.
                   </li>
                 ) : (
                   alerts.map((a) => (
-                    <li
-                      key={a.id}
-                      role="link"
-                      tabIndex={0}
-                      onClick={() => navigate({ to: "/plantao", search: { filter: "overdue" } })}
-                      onKeyDown={(e) =>
-                        e.key === "Enter" &&
-                        navigate({ to: "/plantao", search: { filter: "overdue" } })
-                      }
-                      className="px-5 py-4 hover:bg-muted/30 transition flex items-start gap-3 cursor-pointer"
-                    >
-                      <span
-                        className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl ${a.urgent ? "bg-destructive-soft text-destructive" : "bg-warning-soft text-warning-foreground"}`}
+                    <li key={a.id}>
+                      <Link
+                        to="/plantao"
+                        search={{ filter: a.filter ?? "all", residentId: a.residentId }}
+                        className="px-5 py-4 hover:bg-muted/30 focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary transition flex items-start gap-3"
                       >
                         <span
-                          className="material-symbols-outlined icon-fill"
-                          style={{ fontSize: 20 }}
+                          className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl ${a.urgent ? "bg-destructive-soft text-destructive" : "bg-warning-soft text-warning-foreground"}`}
                         >
-                          {a.urgent ? "error" : "schedule_send"}
+                          <span
+                            className="material-symbols-outlined icon-fill"
+                            style={{ fontSize: 20 }}
+                          >
+                            {a.urgent ? "error" : "schedule_send"}
+                          </span>
                         </span>
-                      </span>
-                      <div className="min-w-0 flex-1">
-                        <p className="font-semibold text-foreground truncate">{a.name}</p>
-                        <p className="text-xs text-muted-foreground">{a.message}</p>
-                      </div>
+                        <div className="min-w-0 flex-1">
+                          <p className="font-semibold text-foreground truncate">{a.name}</p>
+                          <p className="text-xs text-muted-foreground">{a.message}</p>
+                        </div>
+                      </Link>
                     </li>
                   ))
                 )}
