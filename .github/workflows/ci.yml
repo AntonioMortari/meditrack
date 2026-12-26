@@ -48,7 +48,11 @@ jobs:
       - name: E2E tests (PostgreSQL)
         run: npm run test:e2e
       - name: Build
-        run: npm run build
+        run: |
+          npm run build
+          test -f dist/main.js
+          npm run build
+          test -f dist/main.js
 
   dash:
     name: Dashboard (lint, typecheck, test, build)
